@@ -8,7 +8,7 @@ const PERSONAS = [
   { id: "bonhomme", name: "Bonhomme de Neige Fou", tag: "Fond au soleil, jamais en rancune", art: 1 },
   { id: "cadeau", name: "Cadeau Maudit", tag: "Ne pas ouvrir. Jamais.", art: 1 },
   { id: "sapin", name: "Sapin Démoniaque", tag: "Perd ses aiguilles, pas ses nerfs", art: 1 },
-  { id: "mere", name: "Mère Noël Sanguinaire", tag: "Ce n'est pas de la confiture", emoji: "🤶" },
+  { id: "mere", name: "Mère Noël Sanguinaire", tag: "Ce n'est pas de la confiture", art: 1 },
   { id: "veuve", name: "La Veuve des Douze Cloches", tag: "Douze maris, douze cloches", emoji: "🔔" },
 ];
 
