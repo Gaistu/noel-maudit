@@ -1,0 +1,80 @@
+/* Outils communs aux trois écrans (TV, joueur, maître du jeu) */
+const SV = { ".sv": "timestamp" };
+const Q = new URLSearchParams(location.search);
+const SUF = Q.get("u") ? "-" + Q.get("u") : "";           // ?u=nom : identité séparée, pour tester sur un seul ordinateur
+const mem = {
+  get: (k) => { try { return localStorage.getItem("nm3-" + k + SUF); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem("nm3-" + k + SUF) : localStorage.setItem("nm3-" + k + SUF, v); } catch (e) {} },
+};
+const store = createStore(CONFIG.dbUrl || location.origin + "/db", CONFIG.room);
+const DATA = () => store.data || {};
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").replace(/\b(le|la|les|l|un|une|des|de|du|d|en|a|au|aux)\b/g, " ").replace(/\s+/g, " ").trim();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmt = (n) => Number(n).toLocaleString("fr-FR", { useGrouping: Math.abs(n) >= 10000 });
+const plus = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+
+const players = () => DATA().players || {};
+const pids = () => Object.keys(players()).sort((a, b) => (players()[a].joined || 0) - (players()[b].joined || 0));
+const pname = (id) => (players()[id] ? players()[id].name : "Parti");
+const persona = (id) => PERSONAS.find((p) => p.id === id) || PERSONAS[0];
+const face = (perId) => { const p = persona(perId); return p.art ? `<img src="a-${p.id}.webp" alt="" draggable="false">` : `<span class="emo">${p.emoji}</span>`; };
+const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
+const game = (id) => GAMES.find((g) => g.id === id);
+const inputs = (key) => (DATA().in || {})[key] || {};
+
+/* points : pts/{clé}/{joueur} = nombre */
+function totals(prefix) {
+  const t = {}; for (const id of pids()) t[id] = 0;
+  for (const [k, m] of Object.entries(DATA().pts || {})) if (!prefix || k.startsWith(prefix)) for (const id in m) if (id in t) t[id] += m[id];
+  return t;
+}
+function ranking(prefix) {
+  const t = totals(prefix);
+  const l = Object.keys(t).map((id) => ({ id, n: t[id] })).sort((a, b) => b.n - a.n);
+  l.forEach((r, i) => { r.pos = i && l[i - 1].n === r.n ? l[i - 1].pos : i + 1; });
+  return l;
+}
+
+/* remplace le HTML seulement s'il change, en gardant la saisie en cours */
+const last = {};
+function paint(sel, html) {
+  if (last[sel] === html) return false;
+  const el = $(sel), keep = {}, f = document.activeElement;
+  el.querySelectorAll("input[id],textarea[id]").forEach((i) => { if (i.type !== "file") keep[i.id] = i.value; });
+  const fid = f && el.contains(f) ? f.id : "";
+  el.innerHTML = html; last[sel] = html;
+  for (const id in keep) { const i = el.querySelector("#" + id); if (i) i.value = keep[id]; }
+  if (fid) { const i = el.querySelector("#" + fid); if (i) i.focus(); }
+  return true;
+}
+/* chronos : <b data-ends="timestamp"> */
+setInterval(() => {
+  document.querySelectorAll("[data-ends]").forEach((e) => {
+    const s = Math.max(0, Math.ceil((+e.dataset.ends - store.now()) / 1000)), v = String(s);
+    if (e.textContent !== v) { e.textContent = v; e.classList.toggle("late", s <= 5); }
+  });
+}, 150);
+const clock = (st) => st.paused ? `<b class="timer">⏸</b>` : st.ends ? `<b class="timer" data-ends="${st.ends}">·</b>` : "";
+
+/* décalage avec l'horloge du serveur */
+async function syncClock() {
+  try {
+    const u = (CONFIG.dbUrl || location.origin + "/db") + "/rooms/" + CONFIG.room + "/_clock.json", t0 = Date.now();
+    const r = await fetch(u, { method: "PUT", body: JSON.stringify(SV) }); const v = await r.json(), t1 = Date.now();
+    if (typeof v === "number") store.offset = Math.round(v - (t0 + t1) / 2);
+  } catch (e) {}
+}
+let lock = null;
+async function stayAwake() { try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") stayAwake(); });
+
+const strokesSvg = (s) => {
+  let a = []; try { a = JSON.parse(s || "[]"); } catch (e) {}
+  return `<svg class="draw" viewBox="0 0 400 400">${a.map((k) => {
+    const c = /^#[0-9a-f]{6}$/i.test(k[0]) ? k[0] : "#12060f", w = +k[1] || 4, p = k.slice(2).map(Number);
+    return p.length === 2 ? `<circle cx="${p[0]}" cy="${p[1]}" r="${w / 2}" fill="${c}"/>` : `<polyline points="${p.join(" ")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("")}</svg>`;
+};

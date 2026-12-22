@@ -1,0 +1,159 @@
+/* ÉCRAN TV — affichage + son + images du Zoom (gardées sur cet ordinateur, jamais envoyées en ligne) */
+const TV = (() => {
+  let ctx = null, started = false, films = [], fxSeen = null, lastTick = 0, lastS = -1;
+  /* ----- sons ----- */
+  function tone(f, t, type, v, at, f2) {
+    if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + (at || 0);
+    o.type = type || "sine"; o.frequency.setValueAtTime(f, s); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + t);
+    g.gain.setValueAtTime(v || 0.12, s); g.gain.exponentialRampToValueAtTime(0.0001, s + t); o.connect(g).connect(ctx.destination); o.start(s); o.stop(s + t);
+  }
+  const S = {
+    tick: () => tone(900, 0.05, "square", 0.05), bell: () => [660, 880, 1320].forEach((f, i) => tone(f, 0.9, "sine", 0.1, i * 0.12)),
+    go: () => { tone(110, 0.5, "sawtooth", 0.1, 0, 55); tone(440, 0.4, "triangle", 0.1, 0.15); }, buzz: () => tone(180, 0.45, "sawtooth", 0.16, 0, 120),
+    boom: () => { tone(120, 1.4, "sawtooth", 0.3, 0, 25); tone(60, 1.6, "square", 0.25, 0, 20); }, good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, "triangle", 0.12, i * 0.09)),
+    pop: () => tone(500, 0.12, "triangle", 0.09, 0, 800), evil: () => [220, 208, 196, 147].forEach((f, i) => tone(f, 0.5, "sawtooth", 0.1, i * 0.22)),
+  };
+  /* ----- images du Zoom : IndexedDB ----- */
+  const db = () => new Promise((ok, ko) => { const r = indexedDB.open("noel-zoom", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = ko; });
+  const title = (n) => n.replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ").replace(/\s*\(\d+\)$/, "").trim();
+  async function loadFilms() {
+    try {
+      const d = await db(), s = d.transaction("f").objectStore("f");
+      const all = (r) => new Promise((ok) => (r.onsuccess = () => ok(r.result)));
+      const [k, v] = await Promise.all([all(s.getAllKeys()), all(s.getAll())]);
+      films.forEach((f) => URL.revokeObjectURL(f.url)); films = k.map((n, i) => ({ n: title(n), url: URL.createObjectURL(v[i]) }));
+    } catch (e) {}
+    Engine.films(films.map((f) => f.n)); render();
+  }
+  async function addFilms(list) {
+    const d = await db(), t = d.transaction("f", "readwrite"), s = t.objectStore("f");
+    for (const f of list) if (f.type.startsWith("image/")) s.put(f, f.name);
+    t.oncomplete = loadFilms;
+  }
+  async function clearFilms() { const d = await db(), t = d.transaction("f", "readwrite"); t.objectStore("f").clear(); t.oncomplete = loadFilms; }
+
+  /* ----- morceaux d'affichage ----- */
+  const who = (id, extra) => `<span class="who">${pface(id)}<b>${esc(pname(id))}</b>${extra || ""}</span>`;
+  const gain = (won, id) => (won && won[id] ? `<em class="${won[id] < 0 ? "neg" : ""}">${plus(won[id])}</em>` : "");
+  const gains = (won) => { const l = Object.entries(won || {}).sort((a, b) => b[1] - a[1]); return `<div class="gains">${l.length ? l.map(([id]) => who(id, gain(won, id))).join("") : "<p>Personne ne marque. La bûche ricane.</p>"}</div>`; };
+  const board = (rows) => `<ol class="board">${rows.map((r, i) => `<li style="--i:${i}"><span class="pos">${r.pos}</span>${pface(r.id)}<b>${esc(pname(r.id))}</b><strong>${r.n}</strong></li>`).join("")}</ol>`;
+  const films0 = () => `<div class="films"><label class="tvbtn" for="filmin">Choisir les images du Zoom</label><input id="filmin" type="file" accept="image/*" multiple>
+    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Le nom du fichier sert de réponse : « Gremlins.jpg »"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
+
+  const V = {
+    lobby() {
+      const n = pids().length, qr = /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "");
+      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">Huit épreuves. Sept invités. Une seule personne aura le droit de reprendre du dessert.</p>
+        <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div>${films0()}</div></div>`;
+    },
+    intro(st) {
+      const g = game(st.g);
+      return `<div class="intro"><img class="ico" src="${g.icon}.webp" alt=""><div><h1>${esc(g.name)}</h1><ol>${g.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ol><p class="sco">${esc(g.score)}</p>${st.g === "zoom" ? films0() : ""}</div></div>`;
+    },
+    scores(st) { const w = ranking(st.run + "_"); return `<div class="split"><section><h2>Gagné dans cette épreuve</h2>${board(w)}</section><section><h2>Classement général</h2>${board(ranking())}</section></div>`; },
+    final() {
+      const r = ranking(), top = r.filter((x) => x.pos <= 3).slice(0, 3), ord = [top[1], top[0], top[2]].filter(Boolean), win = r.filter((x) => x.pos === 1);
+      return `<div class="final"><h1>${win.length > 1 ? "Égalité au sommet" : win.length ? esc(pname(win[0].id)) + " survit à Noël" : "Fin"}</h1><div class="podium">${ord.map((x) => `<div class="p${x.pos}">${pface(x.id)}<b>${esc(pname(x.id))}</b><strong>${x.n}</strong></div>`).join("")}</div>
+        <p class="rest">${r.slice(3).map((x) => `${x.pos}. ${esc(pname(x.id))}, ${x.n}`).join("&emsp;")}</p></div>`;
+    },
+    faux(st) {
+      const c = st.d.deck[st.i], hole = (t) => esc(c.q).replace("____", t);
+      if (st.ph === "write") return `<div class="ask"><p class="q">${hole(`<u></u>`)}</p><p class="lead">Invente un mensonge crédible.</p></div>`;
+      if (st.ph === "choose") return `<div class="ask"><p class="q sm">${hole(`<u></u>`)}</p><ul class="opts">${st.d.opts.map((o, i) => `<li style="--i:${i}">${esc(o.t)}</li>`).join("")}</ul></div>`;
+      const v = st.d.votes || {}, o = st.d.opts.map((x, i) => Object.assign({ i }, x)).sort((a, b) => (a.by[0] === "vrai") - (b.by[0] === "vrai"));
+      return `<div class="ask"><p class="q sm">${hole(`<mark>${esc(c.a)}</mark>`)}</p><ul class="opts rev">${o.map((x, k) => { const t = x.by[0] === "vrai", w = Object.keys(v).filter((id) => v[id] === x.i);
+        return `<li class="${t ? "true" : ""}" style="--i:${k}"><div>${esc(x.t)}<small>${t ? "La vérité" : x.by[0] === "leurre" ? "Mensonge du Grinch" : "Mensonge de " + x.by.map((b) => esc(pname(b))).join(" et ")}</small></div><span class="vs">${w.map(pface).join("")}</span></li>`; }).join("")}</ul></div>`;
+    },
+    dessin(st) {
+      if (st.ph === "draw") return `<div class="ask"><p class="q">Dessinez votre sujet maudit.</p><p class="lead">Sans écrire de mots. Personne ne juge. Enfin, si.</p></div>`;
+      const d = (inputs(st.d.box)[st.d.who] || {}).v, good = st.d.sub[st.d.who], v = st.d.votes || {};
+      return `<div class="gallery"><figure>${strokesSvg(d)}<figcaption>Une œuvre de ${esc(pname(st.d.who))}</figcaption></figure><div><h2>${st.ph === "guess" ? "Quel était le sujet ?" : "C'était…"}</h2><ul class="opts one ${st.ph === "reveal" ? "rev" : ""}">${st.d.opts.map((o, i) => `<li class="${st.ph === "reveal" ? (o === good ? "true" : "off") : ""}" style="--i:${i}"><div>${esc(o)}</div>${st.ph === "reveal" ? `<span class="vs">${Object.keys(v).filter((id) => v[id] === i).map(pface).join("")}</span>` : ""}</li>`).join("")}</ul></div></div>`;
+    },
+    qui(st) {
+      const q = `<p class="q">${esc(st.d.deck[st.i])}</p>`;
+      if (st.ph === "vote") return `<div class="ask">${q}<p class="lead">Vote en secret. Oui, tu peux voter pour toi.</p></div>`;
+      const c = {}; for (const x of Object.values(st.d.votes || {})) c[x] = (c[x] || 0) + 1;
+      const r = Object.keys(c).sort((a, b) => c[b] - c[a]);
+      return `<div class="ask">${q}<div class="bars">${r.map((id, i) => `<div class="${(st.d.top || []).includes(id) ? "top" : ""}" style="--i:${i};--w:${(c[id] / c[r[0]]) * 100}%">${pface(id)}<b>${esc(pname(id))}</b><span><i></i></span><strong>${c[id]}</strong></div>`).join("") || "<p class='lead'>Personne n'a osé voter.</p>"}</div>${st.d.top || !r.length ? "" : "<p class='lead'>Aucune majorité : personne ne marque.</p>"}</div>`;
+    },
+    impo(st) {
+      if (st.ph === "talk") return `<div class="ask"><p class="q">Un intrus est à table.</p><p class="lead">Un seul mot d'indice chacun, à voix haute, dans cet ordre. Faites deux tours.</p><div class="order">${st.d.order.filter((id) => players()[id]).map((id, i) => `<div style="--i:${i}"><span>${i + 1}</span>${pface(id)}<b>${esc(pname(id))}</b></div>`).join("")}</div></div>`;
+      if (st.ph === "vote") return `<div class="ask"><p class="q">Qui est l'imposteur ?</p><p class="lead">Débattez, accusez, puis votez sur votre téléphone.</p></div>`;
+      const v = st.d.votes || {}, n = Object.values(v).filter((x) => x === st.d.imp).length;
+      return `<div class="ask"><div class="big-face ${st.d.caught ? "caught" : ""}">${pface(st.d.imp)}</div><p class="q">${st.d.caught ? `L'imposteur, c'était bien ${esc(pname(st.d.imp))} !` : `C'était ${esc(pname(st.d.imp))}, et le crime reste impuni.`}</p>
+        ${st.ph === "last" ? `<p class="lead">Dernière chance : devine le mot secret, à voix haute.</p>` : `<p class="lead">${n} vote${n > 1 ? "s" : ""} contre l'imposteur. Le mot secret était <mark>${esc(st.d.deck[st.i])}</mark>${st.d.caught ? (st.d.guess ? ", et il a été deviné." : ".") : "."}</p>`}</div>`;
+    },
+    zoom(st) {
+      const t = st.d.deck[st.i], f = films.find((x) => x.n === t);
+      return `<div class="zoom ${st.ph}"><div class="frame">${f ? `<img id="zimg" src="${f.url}" alt="" style="transform-origin:${st.d.foc[0]}% ${st.d.foc[1]}%">` : "<p>Image introuvable sur cet ordinateur</p>"}</div>
+        ${st.ph === "buzz" ? `<div class="buzzed">${pface(st.d.who)}<b>${esc(pname(st.d.who))}</b><span>Ta réponse ?</span></div>` : ""}${st.ph === "reveal" ? `<div class="answer"><b>${esc(t)}</b>${st.d.won ? gains(st.d.won) : "<p>Personne n'a trouvé.</p>"}</div>` : ""}</div>`;
+    },
+    bon(st) {
+      const c = st.d.deck[st.i];
+      if (st.ph === "answer") return `<div class="ask"><p class="q">${esc(c.q)}</p><p class="lead">Le plus proche gagne.</p></div>`;
+      return `<div class="ask"><p class="q sm">${esc(c.q)}</p><p class="num">${fmt2(c)} <small>${esc(c.u)}</small></p><div class="order est">${(st.d.list || []).map((x, i) => `<div style="--i:${i}">${pface(x.id)}<b>${esc(pname(x.id))}</b><span>${fmt2(c, x.v)}</span>${gain(st.d.won, x.id)}</div>`).join("")}</div></div>`;
+    },
+    mime(st) {
+      if (st.ph === "ready") return `<div class="ask"><div class="big-face">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}, viens devant la TV.</p><p class="lead">Lance le chrono depuis ton téléphone quand tu es en place.</p></div>`;
+      const l = (st.d.log || "").split("|").filter(Boolean).map((x) => x.split("~"));
+      const list = `<ul class="found">${l.map(([w, id]) => `<li>${esc(w)} ${pface(id)}</li>`).join("")}</ul>`;
+      if (st.ph === "act") return `<div class="ask"><p class="huge" ${st.ends && !st.paused ? `data-ends="${st.ends}"` : ""}></p><p class="lead">${esc(pname(st.d.who))} mime. Criez vos réponses !</p>${list}</div>`;
+      return `<div class="ask"><p class="q">${l.length} mot${l.length > 1 ? "s" : ""} trouvé${l.length > 1 ? "s" : ""} avec ${esc(pname(st.d.who))}</p>${list}</div>`;
+    },
+    bombe(st) {
+      const th = st.d.deck[st.i];
+      if (st.ph === "arm") return `<div class="ask"><p class="lead">Citez…</p><p class="q">${esc(th)}</p><p class="lead">La bûche commence chez ${esc(pname(st.d.who))}.</p></div>`;
+      if (st.ph === "tick") return `<div class="ask"><p class="q sm">Citez ${esc(th)}</p><div class="bomb"><div class="big-face hot">${pface(st.d.who)}</div></div><p class="q">${esc(pname(st.d.who))} !</p></div>`;
+      return `<div class="ask"><div class="big-face dead">${pface(st.d.who)}</div><p class="q">BOUM. La crème au beurre est pour ${esc(pname(st.d.who))}.</p></div>`;
+    },
+  };
+  const fmt2 = (c, v) => { const n = v == null ? c.a : v; return c.u ? n.toLocaleString("fr-FR") : String(n); };   // les années s'écrivent sans espace
+
+  function render() {
+    if (!started) return;
+    const st = Engine.st, g = game(st.g), n = st.d && st.d.deck ? st.d.deck.length : 0;
+    document.body.dataset.ph = st.ph;
+    if (!store.ready) return paint("#main", `<div class="ask"><p class="q">Connexion au chalet…</p><p class="lead">${store.denied ? "Firebase refuse l'accès : vérifie les règles de la base." : "Vérifie que l'ordinateur est bien sur Internet."}</p></div>`);
+    const count = g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
+    paint("#top", g && st.ph !== "intro" ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
+    const view = V[st.ph] || V[st.g];
+    if (paint("#main", view ? view(st) : "")) sound(st);
+    const ask = ["write", "draw", "choose", "guess", "vote", "answer"].includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
+    paint("#foot", ["final"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
+      return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
+    const fx = DATA().fx;
+    if (fxSeen === null) fxSeen = fx ? fx.id : "";
+    else if (fx && fx.id !== fxSeen) {
+      fxSeen = fx.id; S.evil();
+      $("#fx").innerHTML = fx.type === "grinch" ? `<div class="splash"><img src="a-krampus.webp" alt=""><h1>Le Grinch a frappé</h1><p>${fx.n} point${fx.n > 1 ? "s" : ""} volé${fx.n > 1 ? "s" : ""} à ${esc(pname(fx.who))}</p></div>` : `<div class="splash say"><h1>${esc(fx.text)}</h1></div>`;
+      clearTimeout(render.t); render.t = setTimeout(() => ($("#fx").innerHTML = ""), 6000);
+    }
+  }
+  let prev = "";
+  function sound(st) {
+    const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
+    ({ intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+  }
+  function frame() {
+    const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
+    const s = st.ends && !st.paused ? Math.ceil((st.ends - store.now()) / 1000) : -1;
+    if (s !== lastS) { lastS = s; if (s > 0 && s <= 5) S.tick(); }
+    if (st.ph === "tick" && !st.paused) { const e = (store.now() - st.d.t0) / 1000, gap = Math.max(170, 900 - e * 16); if (Date.now() - lastTick > gap) { lastTick = Date.now(); S.tick(); } }
+    requestAnimationFrame(frame);
+  }
+  function boot() {
+    document.body.className = "tv";
+    $("#app").innerHTML = `<header id="top"></header><main id="main"></main><footer id="foot"></footer>`; $("#fx").innerHTML = "";
+    $("#main").innerHTML = `<div class="ask"><h1>Noël Maudit</h1><p class="lead">Cet écran affiche le jeu et fait tourner les épreuves. Laisse-le ouvert toute la soirée.</p><button class="tvbtn" id="tvgo">Lancer l'écran TV</button></div>`;
+    $("#tvgo").onclick = () => {
+      started = true; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      if (!Q.get("nofull") && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      stayAwake(); render();
+      const w = setInterval(() => { if (!store.ready) return; clearInterval(w); Engine.start(); loadFilms(); render(); frame(); }, 100);
+    };
+    Engine.lost = () => { $("#fx").innerHTML = `<div class="splash stay"><h1>Un autre écran TV a pris la main</h1><p>Recharge cette page pour la reprendre.</p></div>`; };
+    document.addEventListener("change", (e) => { if (e.target.id === "filmin") addFilms(e.target.files); });
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-tv=clear]")) clearFilms(); });
+  }
+  return { boot, render };
+})();

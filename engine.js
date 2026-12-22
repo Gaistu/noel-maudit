@@ -1,0 +1,268 @@
+/* ============================================================
+   LE MOTEUR — tourne UNIQUEMENT sur l'écran TV.
+   st = { g: jeu, run, ph: phase, i: tour, ends, key, pl: [joueurs], d: {données} }
+   Les téléphones écrivent dans in/{key}/{joueur} = { v, t } et cmds/{id}.
+   ============================================================ */
+const Engine = (() => {
+  const me = "tv" + uid();
+  let cur = null, active = false, films = [];
+  const seen = new Set();
+  const here = (st) => (st.pl || []).filter((id) => players()[id]);
+  const val = (st, id) => { const x = inputs(st.key)[id]; return x ? x.v : undefined; };
+
+  function put(st) { cur = st; store.set("st", st); }
+  function go(ph, secs, d, more) {
+    const n = Object.assign({}, cur, { ph, ends: secs ? Math.round(store.now() + secs * 1000) : 0, paused: 0, d: Object.assign({}, cur.d, d) }, more);
+    n.key = n.run + "_" + n.i + "_" + ph + (n.d.k != null ? "_" + n.d.k : "");
+    put(n);
+  }
+  function award(map, suffix) {
+    const o = {}; for (const id in map) if (map[id]) o[id] = map[id];
+    if (Object.keys(o).length) store.set("pts/" + cur.run + "_" + cur.i + "_" + (suffix || cur.ph), o);
+    return o;
+  }
+  /* tire n éléments jamais vus ; recommence la pile quand elle est vide */
+  function pick(name, list, n) {
+    let used = String((DATA().used || {})[name] || "").split(",").filter(Boolean).map(Number);
+    let free = list.map((_, i) => i).filter((i) => !used.includes(i));
+    if (free.length < n) { used = []; free = list.map((_, i) => i); }
+    const got = shuffle(free).slice(0, n);
+    store.set("used/" + name, used.concat(got).join(","));
+    return got.map((i) => list[i]);
+  }
+  const over = () => go("scores", 0);
+  const nextRound = (fn) => { cur = Object.assign({}, cur, { i: cur.i + 1 }); cur.i < cur.d.deck.length ? fn() : over(); };
+  const tally = (st) => { const c = {}; for (const id of here(st)) { const v = val(st, id); if (v != null) c[v] = (c[v] || 0) + 1; } return c; };
+
+  const E = {
+    /* ---------- Le Faussaire ---------- */
+    faux: {
+      begin() { go("write", 75, { deck: pick("faux", CONTENT.faux, game("faux").rounds) }); },
+      next(st) {
+        const c = st.d.deck[st.i];
+        if (st.ph === "write") {
+          const opts = [{ t: c.a, by: ["vrai"] }];
+          for (const id of here(st)) {
+            const t = String(val(st, id) || "").trim(); if (!t) continue;
+            const same = opts.find((o) => norm(o.t) === norm(t));
+            if (same) { if (same.by[0] !== "vrai") same.by.push(id); } else opts.push({ t, by: [id] });
+          }
+          for (const f of c.f) if (opts.length < 4) opts.push({ t: f, by: ["leurre"] });
+          go("choose", 40, { opts: shuffle(opts) });
+        } else if (st.ph === "choose") {
+          const m = {}, votes = {};
+          for (const id of here(st)) {
+            const v = val(st, id); if (v == null || !st.d.opts[v]) continue;
+            votes[id] = v; const by = st.d.opts[v].by;
+            if (by[0] === "vrai") m[id] = (m[id] || 0) + 2;
+            else by.forEach((a) => { if (a !== "leurre" && a !== id) m[a] = (m[a] || 0) + 1; });
+          }
+          go("reveal", 0, { votes, won: award(m) });
+        } else nextRound(() => go("write", 75, { opts: null, votes: null, won: null }));
+      },
+    },
+    /* ---------- Dessin maudit ---------- */
+    dessin: {
+      begin() {
+        const pl = here(cur), all = pick("dessin", CONTENT.dessin, pl.length), sub = {};
+        pl.forEach((id, i) => (sub[id] = all[i]));
+        go("draw", game("dessin").draw, { sub });
+      },
+      done: (st) => st.ph === "draw" ? here(st).every((id) => (inputs(st.key)[id] || {}).ok) : null,
+      voters: (st) => here(st).filter((id) => id !== st.d.who),
+      show(st) {
+        const order = st.d.order, k = st.d.k;
+        if (k >= order.length) return over();
+        const who = order[k], good = st.d.sub[who];
+        const opts = shuffle([good].concat(shuffle(CONTENT.dessin.filter((s) => s !== good)).slice(0, 3)));
+        go("guess", 30, { who, opts, votes: null, won: null });
+      },
+      next(st) {
+        if (st.ph === "draw") {
+          const box = inputs(st.key), order = shuffle(here(st).filter((id) => box[id] && String(box[id].v || "").length > 6));
+          cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { order, box: st.key, k: 0 }) }); this.show(cur);
+        } else if (st.ph === "guess") {
+          const m = {}, votes = {}, right = [];
+          for (const id of this.voters(st)) { const v = val(st, id); if (v == null) continue; votes[id] = v; if (st.d.opts[v] === st.d.sub[st.d.who]) right.push(id); }
+          right.sort((a, b) => inputs(st.key)[a].t - inputs(st.key)[b].t).forEach((id, i) => (m[id] = i ? 2 : 3));
+          if (right.length) m[st.d.who] = Math.min(3, right.length);
+          go("reveal", 10, { votes, won: award(m, "g" + st.d.k) });
+        } else { cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { k: st.d.k + 1 }) }); this.show(cur); }
+      },
+    },
+    /* ---------- Qui de nous… ? ---------- */
+    qui: {
+      begin() { go("vote", 25, { deck: pick("qui", CONTENT.qui, game("qui").rounds) }); },
+      next(st) {
+        if (st.ph === "vote") {
+          const c = tally(st), max = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter((k) => c[k] === max), m = {}, votes = {};
+          for (const id of here(st)) { const v = val(st, id); if (v == null) continue; votes[id] = v; if (max > 1 && top.includes(v)) m[id] = 2; }
+          go("reveal", 14, { votes, top: max > 1 ? top : null, won: award(m) });
+        } else nextRound(() => go("vote", 25, { votes: null, top: null, won: null }));
+      },
+    },
+    /* ---------- L'Imposteur ---------- */
+    impo: {
+      begin() { go("talk", 0, this.deal({ deck: pick("impo", CONTENT.impo, game("impo").rounds), past: "" })); },
+      deal(d) {
+        const pl = here(cur), fresh = pl.filter((id) => id !== d.past), imp = shuffle(fresh)[0];
+        let order = shuffle(pl); if (order[0] === imp) order = order.slice(1).concat(imp);      // l'imposteur ne parle jamais en premier
+        return Object.assign(d, { imp, order, past: imp, votes: null, caught: null, won: null, guess: null });
+      },
+      next(st) {
+        if (st.ph === "talk") go("vote", 45);
+        else if (st.ph === "vote") {
+          const c = tally(st), max = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter((k) => c[k] === max), caught = max > 0 && top.length === 1 && top[0] === st.d.imp;
+          const m = {}, votes = {};
+          for (const id of here(st)) { const v = val(st, id); if (v == null) continue; votes[id] = v; if (caught && v === st.d.imp) m[id] = 2; }
+          if (!caught) m[st.d.imp] = 4;
+          go(caught ? "last" : "reveal", 0, { votes, caught, won: award(m) });
+        } else if (st.ph === "last") go("reveal", 0, { guess: false });
+        else nextRound(() => go("talk", 0, this.deal(Object.assign({}, cur.d))));
+      },
+      cmd(st, type, arg) {
+        if (type !== "judge" || st.ph !== "last") return;
+        const won = Object.assign({}, st.d.won);
+        if (arg === "1") { award({ [st.d.imp]: 2 }, "mot"); won[st.d.imp] = 2; }
+        go("reveal", 0, { guess: arg === "1", won });
+      },
+    },
+    /* ---------- Zoom maudit ---------- */
+    zoom: {
+      T: 45,
+      begin() { const n = Math.min(game("zoom").rounds, films.length); if (!n) return; go("zoom", this.T, this.fresh({ deck: pick("zoom", films, n) })); },
+      fresh: (d) => Object.assign(d, { k: 0, out: "", who: null, left: 0, foc: [25 + Math.round(Math.random() * 50), 25 + Math.round(Math.random() * 50)], won: null }),
+      done: () => null,
+      tick(st) {
+        if (st.ph !== "zoom" || st.paused) return;
+        const out = (st.d.out || "").split(","), b = Object.entries(inputs(st.key)).filter(([id]) => players()[id] && !out.includes(id)).sort((a, z) => a[1].t - z[1].t)[0];
+        if (b) go("buzz", 0, { who: b[0], left: Math.max(1000, Math.round(st.ends - store.now())) });
+      },
+      next(st) {
+        if (st.ph === "zoom") go("reveal", 0, { who: null });
+        else if (st.ph === "buzz") this.cmd(st, "judge", "0");
+        else nextRound(() => go("zoom", this.T, this.fresh({})));
+      },
+      cmd(st, type, arg) {
+        if (type !== "judge" || st.ph !== "buzz") return;
+        if (arg === "1") return go("reveal", 0, { won: award({ [st.d.who]: 2 + Math.round((3 * st.d.left) / 1000 / this.T) }) });
+        const out = (st.d.out ? st.d.out + "," : "") + st.d.who;
+        if (here(st).every((id) => out.split(",").includes(id))) return go("reveal", 0, { who: null, out });
+        go("zoom", st.d.left / 1000, { out, who: null, k: st.d.k + 1 });
+      },
+    },
+    /* ---------- Le Bon Chiffre ---------- */
+    bon: {
+      begin() { go("answer", 40, { deck: pick("bon", CONTENT.bon, game("bon").rounds) }); },
+      next(st) {
+        if (st.ph === "answer") {
+          const good = st.d.deck[st.i].a, m = {};
+          const l = here(st).filter((id) => typeof val(st, id) === "number").map((id) => ({ id, v: val(st, id), e: Math.abs(val(st, id) - good) })).sort((a, b) => a.e - b.e);
+          const steps = [...new Set(l.map((x) => x.e))];
+          for (const x of l) { const r = steps.indexOf(x.e); m[x.id] = Math.max(0, 3 - r) + (x.e === 0 ? 2 : 0); }
+          go("reveal", 0, { list: l.map((x) => ({ id: x.id, v: x.v })), won: award(m) });
+        } else nextRound(() => go("answer", 40, { list: null, won: null }));
+      },
+    },
+    /* ---------- Mime express ---------- */
+    mime: {
+      begin() { const pl = shuffle(here(cur)); go("ready", 0, this.turn({ deck: pl }, 0)); },
+      turn: (d, i) => Object.assign(d, { who: d.deck[i], words: pick("mime", CONTENT.mime, 15), k: 0, log: "", won: null }),
+      done: () => null,
+      next(st) {
+        if (st.ph === "ready") go("act", game("mime").act, { k: 0 });
+        else if (st.ph === "act") go("recap", 0, { won: totalsOf(st.run + "_" + st.i + "_") });
+        else { cur = Object.assign({}, cur, { i: st.i + 1 }); const o = cur.d.deck; while (cur.i < o.length && !players()[o[cur.i]]) cur.i++; cur.i < o.length ? go("ready", 0, this.turn(Object.assign({}, cur.d), cur.i)) : over(); }
+      },
+      cmd(st, type, arg, from) {
+        if (type === "ready" && st.ph === "ready" && from === st.d.who) return this.next(st);
+        if (st.ph !== "act") return;
+        const step = (log) => { const k = st.d.k + 1; if (k >= st.d.words.length) return this.next(st); const n = Object.assign({}, cur, { d: Object.assign({}, cur.d, { k, log }) }); put(n); };
+        if (type === "found" && players()[arg] && arg !== st.d.who) { award({ [arg]: 2, [st.d.who]: 1 }, "w" + st.d.k); step((st.d.log ? st.d.log + "|" : "") + st.d.words[st.d.k] + "~" + arg); }
+        if (type === "pass" && (from === "mj" || from === st.d.who)) step(st.d.log || "");
+      },
+    },
+    /* ---------- La Bûche piégée ---------- */
+    bombe: {
+      begin() { this.arm({ deck: pick("bombe", CONTENT.bombe, game("bombe").rounds) }); },
+      arm(d) { go("arm", 6, Object.assign(d, { who: shuffle(here(cur))[0], prev: null, won: null })); },
+      done: () => null,
+      tick(st) {
+        if (st.ph !== "tick" || st.paused) return;
+        if (!players()[st.d.who]) return this.give(st, null);
+        if (store.now() >= st.d.boom) { const m = {}; for (const id of here(st)) m[id] = id === st.d.who ? -2 : 1; go("boom", 0, { won: award(m) }); }
+      },
+      give(st, to) {
+        const others = here(st).filter((id) => id !== st.d.who && id !== st.d.prev);
+        const who = to || shuffle(others.length ? others : here(st).filter((id) => id !== st.d.who))[0]; if (!who) return;
+        put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { who, prev: st.d.who, since: Math.round(store.now()) }) }));
+      },
+      next(st) {
+        if (st.ph === "arm") { const t = Math.round(store.now()); go("tick", 0, { t0: t, since: t, boom: t + 22000 + Math.round(Math.random() * 30000) }); }
+        else if (st.ph === "tick") { cur.d.boom = 0; this.tick(cur); }
+        else nextRound(() => this.arm({}));
+      },
+      cmd(st, type, arg, from) {
+        if (st.ph !== "tick" || st.paused) return;
+        if (type === "give" && from === st.d.who && store.now() - st.d.since > 900) this.give(st, null);
+        if (type === "back" && players()[st.d.prev]) this.give(st, st.d.prev);
+      },
+    },
+  };
+  const totalsOf = (p) => { const o = totals(p); for (const id in o) if (!o[id]) delete o[id]; return o; };
+
+  function command(c) {
+    const st = cur || {}, mj = c.from === "mj", G = E[st.g];
+    if (mj) switch (c.type) {
+      case "open": {
+        if (!game(c.arg) || pids().length < 1) return;
+        const run = c.arg + uid(); store.set("in", null); store.set("played/" + c.arg, true);
+        return put({ g: c.arg, run, ph: "intro", i: 0, ends: 0, key: run + "_intro", pl: pids(), d: { x: 1 } });
+      }
+      case "next": if (!G) return; return st.ph === "intro" ? G.begin() : st.ph === "scores" ? put({ ph: "lobby", d: { x: 1 } }) : G.next(st);
+      case "stop": return G && st.ph !== "scores" ? over() : put({ ph: "lobby", d: { x: 1 } });
+      case "pause":
+        if (st.paused) { const s = store.now() - st.pausedAt, n = Object.assign({}, st, { paused: 0, ends: st.ends ? Math.round(st.ends + s) : 0 }); if (n.d.boom) n.d = Object.assign({}, n.d, { boom: n.d.boom + s }); return put(n); }
+        return st.ends || st.ph === "tick" ? put(Object.assign({}, st, { paused: 1, pausedAt: Math.round(store.now()) })) : null;
+      case "final": return put({ ph: "final", d: { x: 1 } });
+      case "lobby": return put({ ph: "lobby", d: { x: 1 } });
+      case "grinch": {
+        const r = ranking(), l = r[0]; if (!l || l.n < 1) return; const n = Math.min(2, l.n);
+        store.set("pts/grinch" + c.id, { [l.id]: -n });
+        return store.set("fx", { id: c.id, type: "grinch", who: l.id, n });
+      }
+      case "say": return store.set("fx", { id: c.id, type: "say", text: String(c.arg).slice(0, 140) });
+      case "reset": for (const k of ["pts", "used", "played", "in", "fx"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
+    }
+    if (G && G.cmd) G.cmd(st, c.type, c.arg, c.from);
+  }
+
+  function voters(st) { const G = E[st.g]; return G && G.voters && st.ph === "guess" ? G.voters(st) : here(st); }
+  function tick() {
+    if (!active || !store.ready) return;
+    if (DATA().engine && DATA().engine !== me) { active = false; if (api.lost) api.lost(); return; }
+    for (const [id, c] of Object.entries(DATA().cmds || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      if (seen.has(id)) continue; seen.add(id);
+      store.set("cmds/" + id, null); command(Object.assign({ id }, c));
+    }
+    const st = cur, G = st && E[st.g];
+    if (!G || st.paused || ["intro", "scores"].includes(st.ph)) return;
+    if (G.tick) G.tick(st);
+    if (cur !== st) return;
+    if (st.ends && store.now() > st.ends + 700) return G.next(st);          // 0,7 s de marge pour les dernières réponses
+    const auto = G.done ? G.done(st) : null, ask = ["write", "choose", "guess", "vote", "answer"].includes(st.ph);
+    if (auto || (auto === null && ask && voters(st).length && voters(st).every((id) => inputs(st.key)[id]))) G.next(st);
+  }
+  const api = {
+    get st() { return active && cur ? cur : DATA().st || { ph: "lobby", d: {} }; },
+    get active() { return active; },
+    voters,
+    start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st) put(cur); setInterval(tick, 120); },
+    films(list) { films = list; if (active) store.set("films", list.length); },
+  };
+  return api;
+})();
+const zoomScale = (st) => {                                // de ×11 à ×1 sur 45 s
+  const left = st.ph === "zoom" ? (st.paused ? st.ends - st.pausedAt : st.ends - store.now()) : st.ph === "buzz" ? st.d.left : 0;
+  const p = Math.max(0, Math.min(1, left / 45000)); return Math.pow(11, p);
+};
