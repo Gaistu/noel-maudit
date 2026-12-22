@@ -88,3 +88,4 @@ mark{background:none;color:var(--gold)}
 .pl em{margin-left:.5em;color:var(--green);line-height:1}.pl em.neg{color:#ff4560}.pl span{white-space:nowrap}.opts.rev:not(.one){gap:calc(.7*var(--u))}.opts.rev:not(.one) li{font-size:calc(1.8*var(--u));padding:.35em .8em}.tv #main>.ask{min-width:0}.pl:has(em){border-color:var(--gold)}
 .tv #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .mjpic{display:block;width:calc(100% + 32px);max-height:52dvh;object-fit:cover;object-position:50% 30%;margin:-18px -16px -52px;-webkit-mask:linear-gradient(#000 65%,transparent);mask:linear-gradient(#000 65%,transparent)}.mjpic+h1{position:relative}
+#prep{margin-top:calc(3*var(--u))}#prep .films{justify-content:center}

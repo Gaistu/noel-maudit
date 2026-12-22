@@ -23,7 +23,7 @@ const TV = (() => {
       const [k, v] = await Promise.all([all(s.getAllKeys()), all(s.getAll())]);
       films.forEach((f) => URL.revokeObjectURL(f.url)); films = k.map((n, i) => ({ n: title(n), url: URL.createObjectURL(v[i]) }));
     } catch (e) {}
-    Engine.films(films.map((f) => f.n)); render();
+    Engine.films(films.map((f) => f.n)); started ? render() : prep();
   }
   async function addFilms(list) {
     const d = await db(), t = d.transaction("f", "readwrite"), s = t.objectStore("f");
@@ -38,13 +38,13 @@ const TV = (() => {
   const gains = (won) => { const l = Object.entries(won || {}).sort((a, b) => b[1] - a[1]); return `<div class="gains">${l.length ? l.map(([id]) => who(id, gain(won, id))).join("") : "<p>Personne ne marque. La bûche ricane.</p>"}</div>`; };
   const board = (rows) => `<ol class="board">${rows.map((r, i) => `<li style="--i:${i}"><span class="pos">${r.pos}</span>${pface(r.id)}<b>${esc(pname(r.id))}</b><strong>${r.n}</strong></li>`).join("")}</ol>`;
   const films0 = () => `<div class="films"><label class="tvbtn" for="filmin">Choisir les images du Zoom</label><input id="filmin" type="file" accept="image/*" multiple>
-    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Le nom du fichier sert de réponse : « Gremlins.jpg »"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
+    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Nomme chaque fichier avec le titre à trouver, par exemple Gremlins.jpg"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
 
   const V = {
     lobby() {
       const n = pids().length, qr = /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "");
       return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">Huit épreuves. Sept invités. Une seule personne aura le droit de reprendre du dessert.</p>
-        <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div>${films0()}</div></div>`;
+        <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div></div></div>`;
     },
     intro(st) {
       const g = game(st.g);
@@ -149,10 +149,12 @@ const TV = (() => {
     if (st.ph === "tick" && !st.paused) { const e = (store.now() - st.d.t0) / 1000, gap = Math.max(170, 900 - e * 16); if (Date.now() - lastTick > gap) { lastTick = Date.now(); S.tick(); } }
     requestAnimationFrame(frame);
   }
+  /* page de préparation, vue par le maître du jeu avant de lancer l'écran */
+  function prep() { const e = $("#prep"); if (e) e.innerHTML = films0(); }
   function boot() {
     document.body.className = "tv";
     $("#app").innerHTML = `<header id="top"></header><main id="main"></main><footer id="foot"></footer>`; $("#fx").innerHTML = "";
-    $("#main").innerHTML = `<div class="ask"><h1>Noël Maudit</h1><p class="lead">Cet écran affiche le jeu et fait tourner les épreuves. Laisse-le ouvert toute la soirée.</p><button class="tvbtn" id="tvgo">Lancer l'écran TV</button></div>`;
+    $("#main").innerHTML = `<div class="ask"><h1>Noël Maudit</h1><p class="lead">Cet écran affiche le jeu et fait tourner les épreuves. Laisse-le ouvert toute la soirée.</p><button class="tvbtn" id="tvgo">Lancer l'écran TV</button><div id="prep"></div></div>`; prep(); loadFilms();
     $("#tvgo").onclick = () => {
       started = true; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
       if (!Q.get("nofull") && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
