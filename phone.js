@@ -150,7 +150,7 @@ const MJ = (() => {
     return `<h1>Pouvoirs</h1>${b("grinch", "", "Le Grinch vole 2 points au premier")}<label for="say">Message en grand sur la TV</label><input id="say" maxlength="140" autocomplete="off">${b("say", "", "Afficher à la TV", "alt")}<h2>Remise à zéro</h2><p>Efface les points et l'historique des épreuves. Les joueurs restent inscrits.</p>${conf("reset", "", "Remettre les scores à zéro")}${conf("wipe", "", "Tout effacer, joueurs compris")}`;
   }
   function render() {
-    if (!ok) { paint("#top", ""); return paint("#main", `<h1>Maître du jeu</h1><label for="pin">Code secret</label><input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="pin">Entrer</button><button class="link" data-a="home">Retour</button>`); }
+    if (!ok) { paint("#top", ""); return paint("#main", `<img class="mjpic" src="p-mj.webp" alt=""><h1>Maître du jeu</h1><label for="pin">Code secret</label><input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="pin">Entrer</button><button class="link" data-a="home">Retour</button>`); }
     if (!store.ready) return paint("#main", `<div class="wait"><h2>Connexion au chalet…</h2>${store.denied ? "<p>Accès refusé par Firebase.</p>" : ""}</div>`);
     paint("#top", `<span class="who"><i class="face"><img src="a-mj.webp" alt=""></i><b>Maître du jeu</b></span>${store.online ? "" : `<i class="offl">Hors ligne</i>`}<nav>${[["jeu", "Épreuve"], ["joueurs", "Joueurs"], ["pouvoirs", "Pouvoirs"]].map(([k, t]) => `<button data-a="tab" data-v="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("")}</nav>`);
     paint("#main", view());
