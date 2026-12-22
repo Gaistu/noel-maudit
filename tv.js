@@ -109,6 +109,13 @@ const TV = (() => {
   };
   const fmt2 = (c, v) => { const n = v == null ? c.a : v; return c.u ? n.toLocaleString("fr-FR") : String(n); };   // les années s'écrivent sans espace
 
+  /* rétrécit le contenu s'il ne tient pas dans l'écran */
+  function fit() {
+    const m = $("#main"), e = m && m.firstElementChild; if (!e || e.classList.contains("zoom")) return;
+    let z = 1; e.style.zoom = "";
+    while (z > 0.5 && (m.scrollHeight > m.clientHeight + 1 || m.scrollWidth > m.clientWidth + 1)) { z -= 0.04; e.style.zoom = z; }
+  }
+  window.addEventListener("resize", () => started && fit());
   function render() {
     if (!started) return;
     const st = Engine.st, g = game(st.g), n = st.d && st.d.deck ? st.d.deck.length : 0;
@@ -117,10 +124,11 @@ const TV = (() => {
     const count = g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
     paint("#top", g && st.ph !== "intro" ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
     const view = V[st.ph] || V[st.g];
-    if (paint("#main", view ? view(st) : "")) sound(st);
+    const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
     const ask = ["write", "draw", "choose", "guess", "vote", "answer"].includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
     paint("#foot", ["final"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
       return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
+    if (fresh) fit();
     const fx = DATA().fx;
     if (fxSeen === null) fxSeen = fx ? fx.id : "";
     else if (fx && fx.id !== fxSeen) {
