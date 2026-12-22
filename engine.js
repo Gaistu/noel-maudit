@@ -209,6 +209,59 @@ const Engine = (() => {
       },
     },
   };
+  /* ---------- Le Krampus : défis éclair (v = plus petit est meilleur) ---------- */
+  E.kr = {
+    grace: 2600,
+    open(id) {
+      const a = ATTACKS.find((x) => x.id === id) || pick("kr", ATTACKS, 1)[0], run = "kr" + uid();
+      dress(); store.set("in", null);
+      cur = { g: "kr", run, i: 0, pl: pids(), d: { a: a.id } }; go("kintro", 11);
+    },
+    next(st) {
+      const a = attack(st);
+      if (st.ph === "kintro") {
+        const t0 = Math.round(store.now()), wait = 3000 + Math.round(Math.random() * 5000), pair = a.pairs ? shuffle(a.pairs)[0] : null;
+        go("kplay", a.secs + (a.id === "reflexe" ? wait / 1000 : 0), { t0, wait, pair: pair ? shuffle(pair) : null, n: 13 + Math.floor(Math.random() * 15), nc: ["reflexe", "chrono"].includes(a.id) ? 1 : null });
+      } else if (st.ph === "kplay") {
+        const l = here(st).map((id) => { const v = val(st, id); return { id, v: v == null ? 1e9 : a.id === "compte" ? Math.abs(v - st.d.n) : v, raw: v == null ? null : v, t: (inputs(st.key)[id] || {}).t || 0 }; }).sort((x, y) => x.v - y.v || x.t - y.t);
+        const m = {}, out = l.filter((x) => x.v >= 1e9), n = l.length;
+        if (out.length < n) {
+          if (out.length) out.forEach((x) => (m[x.id] = -KRAMPUS.last)); else if (n > 1) m[l[n - 1].id] = -KRAMPUS.last;
+          if (out.length < 2 && n > 3) m[l[n - 2].id] = -KRAMPUS.second;
+        }
+        go("reveal", 0, { nc: null, res: l.map((x) => ({ id: x.id, raw: x.raw })), won: award(m) });
+      } else put({ ph: "lobby", d: { x: 1 } });
+    },
+  };
+  /* ---------- Le tirage au sort des personnages ---------- */
+  function deal(ids, taken) {
+    const out = {}, free = PERSONAS.filter((p) => !taken.includes(p.id)), who = shuffle(ids);
+    for (const pass of [1, 2]) for (const id of who) {
+      if (out[id]) continue;
+      const g = players()[id].g, l = shuffle(free.filter((p) => pass === 2 || p.g === g))[0];     // d'abord selon le genre, puis ce qui reste
+      if (l) { out[id] = l.id; free.splice(free.indexOf(l), 1); }
+    }
+    for (const id of who) if (!out[id]) out[id] = shuffle(PERSONAS.filter((p) => p.g === players()[id].g || !players()[id].g))[0].id;
+    return out;
+  }
+  const naked = () => pids().filter((id) => !persona(players()[id].persona));
+  const worn = () => pids().map((id) => players()[id].persona).filter(Boolean);
+  const dress = () => { const m = deal(naked(), worn()); for (const id in m) store.set("players/" + id + "/persona", m[id]); };       // retardataires : attribution discrète
+  E.tir = {
+    done: () => null,
+    open(all) {
+      if (all) for (const id of pids()) if (players()[id].persona) store.set("players/" + id + "/persona", null);
+      const m = deal(naked(), all ? [] : worn()), l = shuffle(Object.keys(m)); if (!l.length) return;
+      cur = { g: "tir", run: "tir" + uid(), i: 0, pl: pids(), d: { ids: l, cards: l.map((id) => m[id]), k: 0 } }; this.show(0);
+    },
+    show(k) { go("tirage", 6.5, { k, t0: Math.round(store.now()) }); },
+    give(st) { const id = st.d.ids[st.d.k]; if (players()[id] && players()[id].persona !== st.d.cards[st.d.k]) store.set("players/" + id + "/persona", st.d.cards[st.d.k]); },
+    tick(st) { if (st.ph === "tirage" && store.now() > st.d.t0 + 3000) this.give(st); },
+    next(st) {
+      if (st.ph !== "tirage") return put({ ph: "lobby", d: { x: 1 } });
+      this.give(st); st.d.k + 1 < st.d.ids.length ? this.show(st.d.k + 1) : go("cast", 0);
+    },
+  };
   const totalsOf = (p) => { const o = totals(p); for (const id in o) if (!o[id]) delete o[id]; return o; };
 
   function command(c) {
@@ -216,21 +269,18 @@ const Engine = (() => {
     if (mj) switch (c.type) {
       case "open": {
         if (!game(c.arg) || pids().length < 1) return;
-        const run = c.arg + uid(); store.set("in", null); store.set("played/" + c.arg, true);
+        const run = c.arg + uid(); dress(); store.set("in", null); store.set("played/" + c.arg, true);
         return put({ g: c.arg, run, ph: "intro", i: 0, ends: 0, key: run + "_intro", pl: pids(), d: { x: 1 } });
       }
       case "next": if (!G) return; return st.ph === "intro" ? G.begin() : st.ph === "scores" ? put({ ph: "lobby", d: { x: 1 } }) : G.next(st);
-      case "stop": return G && st.ph !== "scores" ? over() : put({ ph: "lobby", d: { x: 1 } });
+      case "krampus": return pids().length && (!G || st.ph === "scores") ? E.kr.open(c.arg) : null;      // jamais au milieu d'une épreuve
+      case "draw": return E.tir.open(c.arg === "all");
+      case "stop": if (st.g === "tir") { dress(); return put({ ph: "lobby", d: { x: 1 } }); } return G && st.g !== "kr" && st.ph !== "scores" ? over() : put({ ph: "lobby", d: { x: 1 } });
       case "pause":
-        if (st.paused) { const s = store.now() - st.pausedAt, n = Object.assign({}, st, { paused: 0, ends: st.ends ? Math.round(st.ends + s) : 0 }); if (n.d.boom) n.d = Object.assign({}, n.d, { boom: n.d.boom + s }); return put(n); }
+        if (st.paused) { const s = store.now() - st.pausedAt, n = Object.assign({}, st, { paused: 0, ends: st.ends ? Math.round(st.ends + s) : 0 }); if (n.d.boom) n.d = Object.assign({}, n.d, { boom: n.d.boom + s }); if (n.d.t0) n.d = Object.assign({}, n.d, { t0: Math.round(n.d.t0 + s) }); return put(n); }
         return st.ends || st.ph === "tick" ? put(Object.assign({}, st, { paused: 1, pausedAt: Math.round(store.now()) })) : null;
       case "final": return put({ ph: "final", d: { x: 1 } });
       case "lobby": return put({ ph: "lobby", d: { x: 1 } });
-      case "grinch": {
-        const r = ranking(), l = r[0]; if (!l || l.n < 1) return; const n = Math.min(2, l.n);
-        store.set("pts/grinch" + c.id, { [l.id]: -n });
-        return store.set("fx", { id: c.id, type: "grinch", who: l.id, n });
-      }
       case "say": return store.set("fx", { id: c.id, type: "say", text: String(c.arg).slice(0, 140) });
       case "reset": for (const k of ["pts", "used", "played", "in", "fx"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
     }
@@ -249,8 +299,8 @@ const Engine = (() => {
     if (!G || st.paused || ["intro", "scores"].includes(st.ph)) return;
     if (G.tick) G.tick(st);
     if (cur !== st) return;
-    if (st.ends && store.now() > st.ends + 700) return G.next(st);          // 0,7 s de marge pour les dernières réponses
-    const auto = G.done ? G.done(st) : null, ask = ["write", "choose", "guess", "vote", "answer"].includes(st.ph);
+    if (st.ends && store.now() > st.ends + (G.grace && st.ph === "kplay" ? G.grace : 700)) return G.next(st);          // 0,7 s de marge pour les dernières réponses
+    const auto = G.done ? G.done(st) : null, ask = ASK.includes(st.ph);
     if (auto || (auto === null && ask && voters(st).length && voters(st).every((id) => inputs(st.key)[id]))) G.next(st);
   }
   const api = {

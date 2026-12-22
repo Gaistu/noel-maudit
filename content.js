@@ -2,14 +2,15 @@
    LE CONTENU DU JEU — tout ce qui se lit et se modifie facilement.
    Ajoute des lignes dans les listes, garde les guillemets et les virgules.
    ============================================================ */
+/* g = "f" pour une fille, "m" pour un garçon : le tirage au sort respecte ce choix */
 const PERSONAS = [
-  { id: "reine", name: "Reine des Neiges", tag: "Glaciale, au sens propre", art: 1 },
-  { id: "lutin", name: "Lutin Infernal", tag: "Ancien stagiaire du Père Noël", art: 1 },
-  { id: "bonhomme", name: "Bonhomme de Neige Fou", tag: "Fond au soleil, jamais en rancune", art: 1 },
-  { id: "renne", name: "Renne Possédé", tag: "A mangé les sept autres", art: 1 },
-  { id: "sapin", name: "Sapin Démoniaque", tag: "Perd ses aiguilles, pas ses nerfs", art: 1 },
-  { id: "mere", name: "Mère Noël Sanguinaire", tag: "Ce n'est pas de la confiture", art: 1 },
-  { id: "veuve", name: "La Veuve des Douze Cloches", tag: "Douze maris, douze cloches", art: 1 },
+  { id: "reine", g: "f", name: "Reine des Neiges", tag: "Glaciale, au sens propre", art: 1 },
+  { id: "lutin", g: "m", name: "Lutin Infernal", tag: "Ancien stagiaire du Père Noël", art: 1 },
+  { id: "bonhomme", g: "m", name: "Bonhomme de Neige Fou", tag: "Fond au soleil, jamais en rancune", art: 1 },
+  { id: "renne", g: "m", name: "Renne Possédé", tag: "A mangé les sept autres", art: 1 },
+  { id: "sapin", g: "m", name: "Sapin Démoniaque", tag: "Perd ses aiguilles, pas ses nerfs", art: 1 },
+  { id: "mere", g: "f", name: "Mère Noël Sanguinaire", tag: "Ce n'est pas de la confiture", art: 1 },
+  { id: "veuve", g: "f", name: "La Veuve des Douze Cloches", tag: "Douze maris, douze cloches", art: 1 },
 ];
 
 /* ordre du menu · icon = image i1 à i8 · rounds = nombre de tours */
@@ -38,6 +39,18 @@ const GAMES = [
   { id: "bombe", icon: "i8", name: "La Bûche piégée", time: "5 min", rounds: 5,
     rules: ["Une bûche explosive passe de téléphone en téléphone.", "Si tu l'as, réponds au thème à voix haute, puis refile-la.", "Interdit de répéter une réponse. Personne ne sait quand ça explose."],
     score: "Explosion dans tes mains : 2 points de moins. Tous les autres : 1 point." },
+];
+
+/* ---------- LE KRAMPUS : défis éclair entre les épreuves ----------
+   lancés par le maître du jeu quand il veut · last / second = points perdus par le dernier et l'avant-dernier */
+const KRAMPUS = { last: 2, second: 1 };
+const ATTACKS = [
+  { id: "reflexe", name: "Le Réflexe", rule: "Ton téléphone est rouge. Dès qu'il devient vert, tape ! Trop tôt, et tu es perdu.", secs: 6 },
+  { id: "martele", name: "Le Martelage", rule: "Tape le plus de fois possible sur ton téléphone en 8 secondes.", secs: 8 },
+  { id: "intrus", name: "L'Intrus", rule: "Une image est différente des autres sur ton téléphone. Touche-la vite. Chaque erreur coûte 2 secondes.", secs: 20,
+    pairs: [["🎅", "🤶"], ["🎄", "🌲"], ["🦌", "🐂"], ["🎃", "🍊"], ["🧟‍♂️", "🧟‍♀️"], ["🌕", "🌝"], ["⛄", "☃️"], ["🔔", "🛎️"], ["🐺", "🦊"], ["💀", "👻"]] },
+  { id: "compte", name: "La Hotte", rule: "Compte les cadeaux volés qui passent à la TV. Ils disparaissent au bout de 5 secondes.", secs: 22 },
+  { id: "chrono", name: "Les Dix Secondes", rule: "Appuie sur Départ, compte dans ta tête, puis arrête-toi à exactement 10 secondes.", secs: 24 },
 ];
 
 const CONTENT = {

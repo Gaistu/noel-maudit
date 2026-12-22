@@ -19,10 +19,12 @@ const plus = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
 const players = () => DATA().players || {};
 const pids = () => Object.keys(players()).sort((a, b) => (players()[a].joined || 0) - (players()[b].joined || 0));
 const pname = (id) => (players()[id] ? players()[id].name : "Parti");
-const persona = (id) => PERSONAS.find((p) => p.id === id) || PERSONAS[0];
-const face = (perId) => { const p = persona(perId); return p.art ? `<img src="a-${p.id}.webp" alt="" draggable="false">` : `<span class="emo">${p.emoji}</span>`; };
+const persona = (id) => PERSONAS.find((p) => p.id === id);
+const face = (perId) => { const p = persona(perId); return !p ? `<span class="emo unk">?</span>` : p.art ? `<img src="a-${p.id}.webp" alt="" draggable="false">` : `<span class="emo">${p.emoji}</span>`; };
 const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
-const game = (id) => GAMES.find((g) => g.id === id);
+const game = (id) => GAMES.find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
+const attack = (st) => ATTACKS.find((a) => a.id === (st.d || {}).a);
+const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay"];      // phases où l'on attend les téléphones
 const inputs = (key) => (DATA().in || {})[key] || {};
 
 /* points : pts/{clé}/{joueur} = nombre */
@@ -57,7 +59,7 @@ setInterval(() => {
     if (e.textContent !== v) { e.textContent = v; e.classList.toggle("late", s <= 5); }
   });
 }, 150);
-const clock = (st) => st.paused ? `<b class="timer">⏸</b>` : st.ends ? `<b class="timer" data-ends="${st.ends}">·</b>` : "";
+const clock = (st) => st.d && st.d.nc ? "" : st.paused ? `<b class="timer">⏸</b>` : st.ends ? `<b class="timer" data-ends="${st.ends}">·</b>` : "";
 
 /* décalage avec l'horloge du serveur */
 async function syncClock() {

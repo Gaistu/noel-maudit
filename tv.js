@@ -43,7 +43,7 @@ const TV = (() => {
   const V = {
     lobby() {
       const n = pids().length, qr = /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "");
-      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">Huit épreuves. Sept invités. Une seule personne aura le droit de reprendre du dessert.</p>
+      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">${["Zéro", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix", "Onze", "Douze"][GAMES.length] || GAMES.length} épreuves. Un Krampus. Une seule personne aura le droit de reprendre du dessert.</p>
         <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div></div></div>`;
     },
     intro(st) {
@@ -55,6 +55,23 @@ const TV = (() => {
       const r = ranking(), top = r.filter((x) => x.pos <= 3).slice(0, 3), ord = [top[1], top[0], top[2]].filter(Boolean), win = r.filter((x) => x.pos === 1);
       return `<div class="final"><h1>${win.length > 1 ? "Égalité au sommet" : win.length ? esc(pname(win[0].id)) + " survit à Noël" : "Fin"}</h1><div class="podium">${ord.map((x) => `<div class="p${x.pos}">${pface(x.id)}<b>${esc(pname(x.id))}</b><strong>${x.n}</strong></div>`).join("")}</div>
         <p class="rest">${r.slice(3).map((x) => `${x.pos}. ${esc(pname(x.id))}, ${x.n}`).join("&emsp;")}</p></div>`;
+    },
+    tirage(st) {
+      const id = st.d.ids[st.d.k], done = st.d.ids.slice(0, st.d.k);
+      return `<div class="tirage"><div class="t-card"><img id="tcard" src="p-${st.d.cards[st.d.k]}.webp" alt="" style="visibility:hidden"></div><div><p class="lead">Le sort désigne</p><h1>${esc(pname(id))}</h1><p class="q" id="tname"></p><div class="t-done">${done.map((x, i) => `<img src="p-${st.d.cards[i]}.webp" alt="">`).join("")}</div></div></div>`;
+    },
+    cast() { return `<div class="ask"><h1>La distribution</h1><div class="castrow">${pids().filter((id) => persona(players()[id].persona)).map((id, i) => `<div style="--i:${i}"><img src="p-${players()[id].persona}.webp" alt=""><b>${esc(pname(id))}</b></div>`).join("")}</div></div>`; },
+    kintro(st) { const a = attack(st); return `<div class="lobby kr"><div class="l-art"><img src="krampus.webp" alt=""></div><div class="l-txt"><h1>Le Krampus attaque</h1><p class="q">${esc(a.name)}</p><p class="krule">${esc(a.rule)}</p><p class="sco">Le dernier perd ${KRAMPUS.last} points, l'avant-dernier ${KRAMPUS.second}.</p></div></div>`; },
+    kr(st) {
+      const a = attack(st);
+      if (st.ph === "kplay") {
+        if (a.id === "compte") return `<div class="gifts" id="gifts">${gifts(st)}</div>`;
+        return `<div class="ask"><p class="q">${{ reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus" }[a.id]}</p><p class="lead">${a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
+      }
+      const r = st.d.res || [], w = st.d.won || {}, lost = Object.keys(w).filter((id) => w[id] === -KRAMPUS.last), fr = (n) => (n / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
+      const lab = (v) => v == null ? "Rien" : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
+      return `<div class="krrev"><div><div class="big-face hot">${lost.length ? pface(lost[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${lost.length > 1 ? "Le Krampus en attrape " + lost.length : lost.length ? "Le Krampus attrape " + esc(pname(lost[0])) : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : ""}</div>
+        <ol class="board">${r.map((x, i) => `<li style="--i:${i}"><span class="pos">${i + 1}</span>${pface(x.id)}<b>${esc(pname(x.id))}</b><span class="kv">${lab(x.raw)} ${gain(w, x.id)}</span></li>`).join("")}</ol></div>`;
     },
     faux(st) {
       const c = st.d.deck[st.i], hole = (t) => esc(c.q).replace("____", t);
@@ -107,6 +124,12 @@ const TV = (() => {
       return `<div class="ask"><div class="big-face dead">${pface(st.d.who)}</div><p class="q">BOUM. La crème au beurre est pour ${esc(pname(st.d.who))}.</p></div>`;
     },
   };
+  /* cadeaux à compter : positions tirées de la partie, sans chevauchement */
+  function gifts(st) {
+    let s = st.d.t0 % 99991; const rnd = () => (s = (s * 16807 + 11) % 2147483647) / 2147483647, cells = [];
+    for (let i = 0; i < 40; i++) cells.push([rnd(), i]); cells.sort((a, b) => a[0] - b[0]);
+    return cells.slice(0, st.d.n).map(([, i]) => `<span style="left:${((i % 10) + 0.15 + rnd() * 0.5) * 9.7}%;top:${(Math.floor(i / 10) + 0.05 + rnd() * 0.35) * 24}%;--r:${Math.round(rnd() * 40 - 20)}deg">🎁</span>`).join("");
+  }
   const fmt2 = (c, v) => { const n = v == null ? c.a : v; return c.u ? n.toLocaleString("fr-FR") : String(n); };   // les années s'écrivent sans espace
 
   /* rétrécit le contenu s'il ne tient pas dans l'écran */
@@ -122,29 +145,36 @@ const TV = (() => {
     document.body.dataset.ph = st.ph;
     if (!store.ready) return paint("#main", `<div class="ask"><p class="q">Connexion au chalet…</p><p class="lead">${store.denied ? "Firebase refuse l'accès : vérifie les règles de la base." : "Vérifie que l'ordinateur est bien sur Internet."}</p></div>`);
     const count = g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
-    paint("#top", g && st.ph !== "intro" ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
+    paint("#top", g && !["intro", "kintro", "tirage", "cast"].includes(st.ph) ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
     const view = V[st.ph] || V[st.g];
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
-    const ask = ["write", "draw", "choose", "guess", "vote", "answer"].includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
-    paint("#foot", ["final"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
+    const ask = ASK.includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
+    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
       return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
     if (fresh) fit();
     const fx = DATA().fx;
     if (fxSeen === null) fxSeen = fx ? fx.id : "";
     else if (fx && fx.id !== fxSeen) {
       fxSeen = fx.id; S.evil();
-      $("#fx").innerHTML = fx.type === "grinch" ? `<div class="splash kr"><img src="krampus.webp" alt=""><div><h1>Le Krampus a frappé</h1><p>${fx.n} point${fx.n > 1 ? "s" : ""} volé${fx.n > 1 ? "s" : ""} à ${esc(pname(fx.who))}</p></div></div>` : `<div class="splash say"><h1>${esc(fx.text)}</h1></div>`;
+      $("#fx").innerHTML = `<div class="splash say"><h1>${esc(fx.text)}</h1></div>`;
       clearTimeout(render.t); render.t = setTimeout(() => ($("#fx").innerHTML = ""), 6000);
     }
   }
   let prev = "";
   function sound(st) {
     const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    ({ kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "kr" ? S.boom : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
-    const s = st.ends && !st.paused ? Math.ceil((st.ends - store.now()) / 1000) : -1;
+    const tc = $("#tcard");
+    if (tc && st.ph === "tirage") {                      // la carte défile, puis s'arrête sur le personnage
+      const e = store.now() - st.d.t0, fin = e > 3000, step = Math.floor(Math.sqrt(Math.max(0, e) / 3000) * 22);
+      const id = fin ? st.d.cards[st.d.k] : PERSONAS[step % PERSONAS.length].id, src = "p-" + id + ".webp";
+      if (tc.dataset.s !== step + "" + fin) { if (tc.dataset.s) fin ? S.good() : S.tick(); tc.dataset.s = step + "" + fin; tc.src = src; tc.style.visibility = ""; tc.parentNode.className = "t-card" + (fin ? " fin" : ""); $("#tname").textContent = fin ? persona(id).name : ""; }
+    }
+    const gf = $("#gifts"); if (gf && store.now() > st.d.t0 + 5000 && !gf.dataset.off) { gf.dataset.off = 1; gf.innerHTML = `<div class="ask"><p class="q">Combien de cadeaux ?</p><p class="lead">Réponds sur ton téléphone.</p></div>`; }
+    const s = st.d && st.d.nc ? -1 : st.ends && !st.paused && !["tirage", "kintro"].includes(st.ph) ? Math.ceil((st.ends - store.now()) / 1000) : -1;
     if (s !== lastS) { lastS = s; if (s > 0 && s <= 5) S.tick(); }
     if (st.ph === "tick" && !st.paused) { const e = (store.now() - st.d.t0) / 1000, gap = Math.max(170, 900 - e * 16); if (Date.now() - lastTick > gap) { lastTick = Date.now(); S.tick(); } }
     requestAnimationFrame(frame);
