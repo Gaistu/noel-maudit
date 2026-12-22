@@ -6,10 +6,10 @@ const PERSONAS = [
   { id: "reine", name: "Reine des Neiges", tag: "Glaciale, au sens propre", art: 1 },
   { id: "lutin", name: "Lutin Infernal", tag: "Ancien stagiaire du Père Noël", art: 1 },
   { id: "bonhomme", name: "Bonhomme de Neige Fou", tag: "Fond au soleil, jamais en rancune", art: 1 },
-  { id: "cadeau", name: "Cadeau Maudit", tag: "Ne pas ouvrir. Jamais.", art: 1 },
+  { id: "renne", name: "Renne Possédé", tag: "A mangé les sept autres", art: 1 },
   { id: "sapin", name: "Sapin Démoniaque", tag: "Perd ses aiguilles, pas ses nerfs", art: 1 },
   { id: "mere", name: "Mère Noël Sanguinaire", tag: "Ce n'est pas de la confiture", art: 1 },
-  { id: "veuve", name: "La Veuve des Douze Cloches", tag: "Douze maris, douze cloches", emoji: "🔔" },
+  { id: "veuve", name: "La Veuve des Douze Cloches", tag: "Douze maris, douze cloches", art: 1 },
 ];
 
 /* ordre du menu · icon = image i1 à i8 · rounds = nombre de tours */

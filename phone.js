@@ -68,7 +68,7 @@ const Player = (() => {
   function view() {
     const st = DATA().st || { ph: "lobby", d: {} };
     if (st.paused) return wait("Pause", "Le maître du jeu reprend dans un instant.");
-    if (st.ph === "lobby") return `<div class="me">${pface(pid)}<h2>${esc(pname(pid))}</h2><p>${esc(persona(players()[pid].persona).name)}</p></div>` + wait("Tu es dans le chalet", "Regarde la TV : la prochaine épreuve arrive.");
+    if (st.ph === "lobby") return `<div class="me">${pface(pid)}<h2>${esc(pname(pid))}</h2><p class="pnom">${esc(persona(players()[pid].persona).name)}</p></div>` + wait("Tu es dans le chalet", "Regarde la TV : la prochaine épreuve arrive.");
     if (st.ph === "intro") return wait(esc(game(st.g).name), "Les règles sont à la TV.");
     if (st.ph === "scores" || st.ph === "final") { const r = ranking().find((x) => x.id === pid); return `<div class="me">${pface(pid)}</div><p class="won">${r.n}</p><p class="cen">${r.pos === 1 ? "Tu es en tête" : "Tu es " + r.pos + "e"}${st.ph === "final" ? " au classement final." : " au classement."}</p>`; }
     if (!(st.pl || []).includes(pid)) return wait("Épreuve en cours", "Tu joueras à la suivante.");
@@ -147,7 +147,7 @@ const MJ = (() => {
       return `<h1>${st.ph === "final" ? "Classement final à la TV" : "Choisis une épreuve"}</h1>${tv}<p>${n} joueur${n > 1 ? "s" : ""} dans le chalet.</p><div class="menu">${GAMES.map((g) => `<button data-a="open" data-v="${g.id}" ${n ? "" : "disabled"} class="${(DATA().played || {})[g.id] ? "done" : ""}"><img src="${g.icon}.webp" alt=""><span><b>${esc(g.name)}</b><small>${g.time}${(DATA().played || {})[g.id] ? ", déjà joué" : ""}</small></span></button>`).join("")}</div>${st.ph === "final" ? b("lobby", "", "Revenir au menu sur la TV", "alt") : conf("final", "", "Afficher le classement final")}`;
     }
     if (tab === "joueurs") return `<h1>Joueurs</h1>${board()}<h2>Retirer un joueur</h2><p>Utile si quelqu'un s'est inscrit deux fois.</p>${pids().map((id) => conf("kick", id, "Retirer " + esc(pname(id)))).join("")}`;
-    return `<h1>Pouvoirs</h1>${b("grinch", "", "Le Grinch vole 2 points au premier")}<label for="say">Message en grand sur la TV</label><input id="say" maxlength="140" autocomplete="off">${b("say", "", "Afficher à la TV", "alt")}<h2>Remise à zéro</h2><p>Efface les points et l'historique des épreuves. Les joueurs restent inscrits.</p>${conf("reset", "", "Remettre les scores à zéro")}${conf("wipe", "", "Tout effacer, joueurs compris")}`;
+    return `<h1>Pouvoirs</h1>${b("grinch", "", "Le Krampus vole 2 points au premier")}<label for="say">Message en grand sur la TV</label><input id="say" maxlength="140" autocomplete="off">${b("say", "", "Afficher à la TV", "alt")}<h2>Remise à zéro</h2><p>Efface les points et l'historique des épreuves. Les joueurs restent inscrits.</p>${conf("reset", "", "Remettre les scores à zéro")}${conf("wipe", "", "Tout effacer, joueurs compris")}`;
   }
   function render() {
     if (!ok) { paint("#top", ""); return paint("#main", `<img class="mjpic" src="p-mj.webp" alt=""><h1>Maître du jeu</h1><label for="pin">Code secret</label><input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="pin">Entrer</button><button class="link" data-a="home">Retour</button>`); }

@@ -62,7 +62,7 @@ const TV = (() => {
       if (st.ph === "choose") return `<div class="ask"><p class="q sm">${hole(`<u></u>`)}</p><ul class="opts">${st.d.opts.map((o, i) => `<li style="--i:${i}">${esc(o.t)}</li>`).join("")}</ul></div>`;
       const v = st.d.votes || {}, o = st.d.opts.map((x, i) => Object.assign({ i }, x)).sort((a, b) => (a.by[0] === "vrai") - (b.by[0] === "vrai"));
       return `<div class="ask"><p class="q sm">${hole(`<mark>${esc(c.a)}</mark>`)}</p><ul class="opts rev">${o.map((x, k) => { const t = x.by[0] === "vrai", w = Object.keys(v).filter((id) => v[id] === x.i);
-        return `<li class="${t ? "true" : ""}" style="--i:${k}"><div>${esc(x.t)}<small>${t ? "La vérité" : x.by[0] === "leurre" ? "Mensonge du Grinch" : "Mensonge de " + x.by.map((b) => esc(pname(b))).join(" et ")}</small></div><span class="vs">${w.map(pface).join("")}</span></li>`; }).join("")}</ul></div>`;
+        return `<li class="${t ? "true" : ""}" style="--i:${k}"><div>${esc(x.t)}<small>${t ? "La vérité" : x.by[0] === "leurre" ? "Mensonge du Krampus" : "Mensonge de " + x.by.map((b) => esc(pname(b))).join(" et ")}</small></div><span class="vs">${w.map(pface).join("")}</span></li>`; }).join("")}</ul></div>`;
     },
     dessin(st) {
       if (st.ph === "draw") return `<div class="ask"><p class="q">Dessinez votre sujet maudit.</p><p class="lead">Sans écrire de mots. Personne ne juge. Enfin, si.</p></div>`;
@@ -133,7 +133,7 @@ const TV = (() => {
     if (fxSeen === null) fxSeen = fx ? fx.id : "";
     else if (fx && fx.id !== fxSeen) {
       fxSeen = fx.id; S.evil();
-      $("#fx").innerHTML = fx.type === "grinch" ? `<div class="splash"><img src="a-krampus.webp" alt=""><h1>Le Grinch a frappé</h1><p>${fx.n} point${fx.n > 1 ? "s" : ""} volé${fx.n > 1 ? "s" : ""} à ${esc(pname(fx.who))}</p></div>` : `<div class="splash say"><h1>${esc(fx.text)}</h1></div>`;
+      $("#fx").innerHTML = fx.type === "grinch" ? `<div class="splash kr"><img src="krampus.webp" alt=""><div><h1>Le Krampus a frappé</h1><p>${fx.n} point${fx.n > 1 ? "s" : ""} volé${fx.n > 1 ? "s" : ""} à ${esc(pname(fx.who))}</p></div></div>` : `<div class="splash say"><h1>${esc(fx.text)}</h1></div>`;
       clearTimeout(render.t); render.t = setTimeout(() => ($("#fx").innerHTML = ""), 6000);
     }
   }

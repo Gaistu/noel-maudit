@@ -1,5 +1,6 @@
 /* ============ NOËL MAUDIT — mini-jeux ============ */
-:root{--void:#0a040a;--panel:#1c0a16;--line:#4a1730;--blood:#d10a2a;--bone:#efe3cf;--mut:#b79fab;--gold:#e8c15a;--green:#7dff4f;
+@font-face{font-family:Maudit;src:url(maudit.woff) format("woff");font-display:swap}
+:root{--horror:Maudit,Impact,sans-serif;--void:#0a040a;--panel:#1c0a16;--line:#4a1730;--blood:#d10a2a;--bone:#efe3cf;--mut:#b79fab;--gold:#e8c15a;--green:#7dff4f;
   --title:Impact,Haettenschweiler,"Arial Narrow Bold","Roboto Condensed","sans-serif-condensed",system-ui,sans-serif;--body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--void);color:var(--bone);font:17px/1.45 var(--body)}
@@ -89,3 +90,8 @@ mark{background:none;color:var(--gold)}
 .tv #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .mjpic{display:block;width:calc(100% + 32px);max-height:52dvh;object-fit:cover;object-position:50% 30%;margin:-18px -16px -52px;-webkit-mask:linear-gradient(#000 65%,transparent);mask:linear-gradient(#000 65%,transparent)}.mjpic+h1{position:relative}
 #prep{margin-top:calc(3*var(--u))}#prep .films{justify-content:center}
+/* écriture horrifique : noms des personnages, des épreuves et grands titres */
+.home h1,.lobby h1,.tv #main .ask>h1,.intro h1,.final h1,.splash h1,.gname,.cast b,.pnom,.menu b,.rhead h1{font-family:var(--horror);letter-spacing:.05em;font-weight:400;line-height:1.12}
+.home h1{font-size:4rem}.cast b{font-size:1.45rem;line-height:1.2}.me .pnom{font-size:1.7rem;color:var(--gold)}.menu b{font-size:1.4rem}.menu small{display:block;margin-top:4px}.rhead h1{font-size:2.2rem}
+.splash.kr{flex-direction:row;padding:0;justify-content:start;gap:calc(5*var(--u));text-align:left}.splash.kr img{height:100vh;width:auto;border-radius:0;-webkit-mask:linear-gradient(90deg,#000 75%,transparent);mask:linear-gradient(90deg,#000 75%,transparent)}.splash.kr h1{font-size:calc(11*var(--u));max-width:5em}.splash.kr p{margin-top:calc(3*var(--u));font-size:calc(3.4*var(--u))}
+.lobby h1{font-size:calc(10.5*var(--u));line-height:1}.splash.kr{background:#12020a}
