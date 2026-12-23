@@ -38,7 +38,7 @@ const TV = (() => {
   const gains = (won) => { const l = Object.entries(won || {}).sort((a, b) => b[1] - a[1]); return `<div class="gains">${l.length ? l.map(([id]) => who(id, gain(won, id))).join("") : "<p>Personne ne marque. La bûche ricane.</p>"}</div>`; };
   const board = (rows) => `<ol class="board">${rows.map((r, i) => `<li style="--i:${i}"><span class="pos">${r.pos}</span>${pface(r.id)}<b>${esc(pname(r.id))}</b><strong>${r.n}</strong></li>`).join("")}</ol>`;
   const films0 = () => `<div class="films"><label class="tvbtn" for="filmin">Choisir les images du Zoom</label><input id="filmin" type="file" accept="image/*" multiple>
-    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Nomme chaque fichier avec le titre à trouver, par exemple Gremlins.jpg"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
+    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Nomme chaque photo avec l'objet à trouver, par exemple Passoire.jpg"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
 
   const V = {
     lobby() {

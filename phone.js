@@ -66,7 +66,7 @@ const Player = (() => {
     zoom(st) {
       const out = (st.d.out || "").split(",").includes(pid);
       if (st.ph === "zoom") return out ? wait("Bloqué", "Tu pourras rejouer à la prochaine image.") : `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
-      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Donne le titre à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé");
+      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Dis ce que c'est, à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé");
       return got(st);
     },
     bon(st) {
@@ -162,7 +162,7 @@ const MJ = (() => {
     if (st.g === "dessin" && d.who && st.ph !== "scores") h += info("Le vrai sujet", esc(d.sub[d.who]));
     if (st.g === "bon" && d.deck) h += info("La réponse", (d.deck[st.i].u ? fmt(d.deck[st.i].a) : d.deck[st.i].a) + " " + esc(d.deck[st.i].u));
     if (st.g === "impo" && d.deck && st.ph !== "scores") h += info("Mot secret", esc(d.deck[st.i])) + info("Imposteur", esc(pname(d.imp))) + (st.ph === "last" ? `<p>${esc(pname(d.imp))} a-t-il ou elle deviné le mot ?</p>` + judge() : "");
-    if (st.g === "zoom") h += st.ph === "intro" ? (DATA().films ? info("Images prêtes sur la TV", DATA().films) : `<p class="err">Aucune image. Sur la TV, appuie sur « Choisir les images du Zoom », puis lance l'épreuve.</p>`) : d.deck && st.ph !== "scores" ? info("Le titre", esc(d.deck[st.i])) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé.</p>` + judge() : "") : "";
+    if (st.g === "zoom") h += st.ph === "intro" ? (DATA().films ? info("Images prêtes sur la TV", DATA().films) : `<p class="err">Aucune image. Sur la TV, appuie sur « Choisir les images du Zoom », puis lance l'épreuve.</p>`) : d.deck && st.ph !== "scores" ? info("L'objet", esc(d.deck[st.i])) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé.</p>` + judge() : "") : "";
     if (st.g === "mime" && st.ph === "act") h += info(esc(pname(d.who)) + " mime", esc(d.words[d.k])) + `<p>Qui a trouvé ?</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.who).map((id) => `<button data-a="found" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` + b("pass", "", "Passer ce mot", "alt");
     if (st.g === "bombe" && st.ph === "tick") h += info("La bûche est chez", esc(pname(d.who))) + (d.prev ? b("back", "", `Refuser la réponse de ${esc(pname(d.prev))}`, "alt") : "");
     if (st.g === "kr") { const a = attack(st); h += info("Défi du Krampus", esc(a.name)) + `<p>${esc(a.rule)}</p>` + (a.id === "compte" && st.ph === "kplay" ? info("Nombre de cadeaux", d.n) : ""); }

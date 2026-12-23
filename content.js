@@ -28,7 +28,7 @@ const GAMES = [
     rules: ["Tout le monde reçoit le même mot secret, sauf l'imposteur.", "Chacun donne un indice d'un seul mot, à voix haute, sur deux tours.", "Puis on vote pour démasquer l'intrus."],
     score: "Imposteur démasqué : 2 points pour ceux qui ont voté juste. Imposteur qui s'échappe : 4 points pour lui. S'il est pris mais devine le mot : 2 points." },
   { id: "zoom", icon: "i5", name: "Zoom maudit", time: "8 min", rounds: 8,
-    rules: ["Un plan de film ou de série apparaît, très zoomé.", "L'image se dévoile peu à peu.", "Buzze dès que tu as le titre, puis donne-le à voix haute."],
+    rules: ["Un objet du quotidien apparaît, tellement zoomé qu'il est méconnaissable.", "L'image se dévoile peu à peu.", "Buzze dès que tu l'as reconnu, puis dis ce que c'est à voix haute."],
     score: "De 5 points au tout début à 2 points à la fin. Mauvaise réponse : tu es bloqué jusqu'à l'image suivante." },
   { id: "bon", icon: "i6", name: "Le Bon Chiffre", time: "5 min", rounds: 5,
     rules: ["La TV pose une question dont la réponse est un nombre.", "Tape ton estimation.", "Personne ne connaît la réponse : il suffit d'être le plus proche."],
