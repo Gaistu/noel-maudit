@@ -164,6 +164,60 @@ const Engine = (() => {
         } else nextRound(() => go("answer", 40, { list: null, won: null }));
       },
     },
+    /* ---------- Blind test : d.s = morceaux du thème, d.j = morceau en cours ---------- */
+    blind: {
+      T: 32,
+      secs(s) { return s.u ? this.T : 120; },                // morceau lancé à la main : on laisse le temps
+      done: () => null,
+      begin() { go("theme", 0, { past: "", chef: this.chef() }); },
+      // à qui de choisir ? tiré au sort parmi ceux qui n'ont pas encore choisi (retenu d'une séance à l'autre)
+      chef(not) {
+        let seen = String(DATA().btq || "").split(","), l = here(cur).filter((id) => !seen.includes(id) && id !== not);
+        if (!l.length) { store.set("btq", null); l = here(cur).filter((id) => id !== not); }
+        return shuffle(l)[0] || here(cur)[0] || null;
+      },
+      fresh: (d) => Object.assign(d, { k: 0, out: "", who: null, left: 0, won: null, part: null }),
+      async load(th) {
+        const run = cur.run, n = game("blind").rounds, cand = pick("bt_" + th, SONGS(th), Math.min(n + 4, SONGS(th).length)); go("load", 0, { th, s: null });
+        const ok = [], ko = [];
+        for (const c of cand) {                              // un par un, pour ménager le service d'extraits
+          if (ok.length >= n) break;
+          const [t, a] = c.split("|"); let r = null; try { r = await api.find(t, a); } catch (e) {}
+          if (!cur || cur.run !== run || cur.ph !== "load") return;
+          r ? ok.push({ t, a, u: r.u, c: r.c || "" }) : ko.push({ t, a, u: "", c: "" });
+          if (!ok.length && ko.length >= 3) { for (const x of cand.slice(ko.length)) { const [t2, a2] = x.split("|"); ko.push({ t: t2, a: a2, u: "", c: "" }); } break; }     // service injoignable : mode manuel
+        }
+        const s = ok.concat(ko).slice(0, n); go("listen", this.secs(s[0]), this.fresh({ s, j: 0, past: (cur.d.past ? cur.d.past + "," : "") + th }));
+      },
+      tick(st) {
+        if (st.ph === "theme" && !players()[st.d.chef] && here(st).length) return go("theme", 0, { chef: this.chef() });
+        if (st.ph !== "listen" || st.paused) return;
+        const out = (st.d.out || "").split(","), b = Object.entries(inputs(st.key)).filter(([id]) => players()[id] && !out.includes(id)).sort((a, z) => a[1].t - z[1].t)[0];
+        if (b) go("buzz", 0, { who: b[0], left: Math.max(1000, Math.round(st.ends - store.now())) });
+      },
+      next(st) {
+        if (st.ph === "theme") return over();
+        if (st.ph === "load") return this.load(st.d.th);
+        if (st.ph === "listen") return go("reveal", 0, { who: null });
+        if (st.ph === "buzz") return this.cmd(st, "judge", "0");
+        cur = Object.assign({}, cur, { i: st.i + 1 });
+        st.d.j + 1 < st.d.s.length ? go("listen", this.secs(st.d.s[st.d.j + 1]), this.fresh({ j: st.d.j + 1 })) : go("theme", 0, this.fresh({ s: null, chef: this.chef() }));
+      },
+      cmd(st, type, arg, from) {
+        if (type === "theme" && st.ph === "theme" && (arg === MIX || MUSIC[arg]) && (from === "mj" || from === st.d.chef)) {
+          store.set("btq", String(DATA().btq || "").split(",").filter((x) => x && x !== st.d.chef).concat(st.d.chef).join(","));
+          return this.load(arg);
+        }
+        if (type === "autre" && from === "mj" && st.ph === "theme") return go("theme", 0, { chef: this.chef(st.d.chef) });
+        if (type === "replay" && st.ph === "listen") return go("listen", this.T, { k: st.d.k + 1, re: (st.d.re || 0) + 1 });
+        if (type !== "judge" || st.ph !== "buzz") return;
+        if (+arg) return go("reveal", 0, { part: +arg, won: award({ [st.d.who]: +arg === 2 ? 2 : 3 }) });
+        const out = (st.d.out ? st.d.out + "," : "") + st.d.who;
+        if (here(st).every((id) => out.split(",").includes(id))) return go("reveal", 0, { who: null, out });
+        go("listen", st.d.left / 1000, { out, who: null, k: st.d.k + 1 });
+      },
+      mute(u) { if (cur && cur.g === "blind" && cur.d.s && cur.d.s[cur.d.j].u === u) { const s = cur.d.s.slice(); s[cur.d.j] = Object.assign({}, s[cur.d.j], { u: "" }); put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { s }) })); } },
+    },
     /* ---------- Les Couleurs maudites ---------- */
     coul: {
       voters: (st) => alive(st),
@@ -313,7 +367,7 @@ const Engine = (() => {
       case "final": return put({ ph: "final", d: { x: 1 } });
       case "lobby": return put({ ph: "lobby", d: { x: 1 } });
       case "say": return store.set("fx", { id: c.id, type: "say", text: String(c.arg).slice(0, 140) });
-      case "reset": for (const k of ["pts", "used", "played", "in", "fx"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
+      case "reset": for (const k of ["pts", "used", "played", "in", "fx", "btq"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
     }
     if (G && G.cmd) G.cmd(st, c.type, c.arg, c.from);
   }
@@ -338,6 +392,8 @@ const Engine = (() => {
     get st() { return active && cur ? cur : DATA().st || { ph: "lobby", d: {} }; },
     get active() { return active; },
     voters,
+    find: async () => null,                                // fourni par la TV : cherche un extrait
+    mute: (u) => E.blind.mute(u),
     start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st) put(cur); setInterval(tick, 120); },
     films(list) { films = list; if (active) store.set("films", list.length); },
   };

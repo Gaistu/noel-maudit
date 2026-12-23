@@ -14,6 +14,31 @@ const TV = (() => {
     boom: () => { tone(120, 1.4, "sawtooth", 0.3, 0, 25); tone(60, 1.6, "square", 0.25, 0, 20); }, good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, "triangle", 0.12, i * 0.09)),
     pop: () => tone(500, 0.12, "triangle", 0.09, 0, 800), evil: () => [220, 208, 196, 147].forEach((f, i) => tone(f, 0.5, "sawtooth", 0.1, i * 0.22)),
   };
+  /* ----- musique du blind test : extraits de 30 s ----- */
+  const aud = new Audio(); let audKey = ""; aud.preload = "auto";
+  aud.addEventListener("error", () => { if (aud.dataset.u) Engine.mute(aud.dataset.u); });
+  const jsonp = (url) => new Promise((ok, ko) => {
+    const f = "cb" + uid(), s = document.createElement("script"), end = (fn, v) => { clearTimeout(t); delete window[f]; s.remove(); fn(v); }, t = setTimeout(() => { window[f] = () => {}; s.remove(); ko(new Error("délai")); }, 5000);
+    window[f] = (d) => end(ok, d); s.onerror = () => end(ko, new Error("réseau")); s.src = url + "&callback=" + f; document.head.appendChild(s);
+  });
+  const bare = (t) => t.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || t, near = (s) => norm(s).replace(/ /g, "");
+  function best(l, t, a) {                                   // bon artiste + bon titre, versions d'origine d'abord
+    const ta = near(a), tt = near(bare(t));
+    return l.filter((x) => x.u && (near(x.a).includes(ta) || (near(x.a).length > 2 && ta.includes(near(x.a)))) && near(x.t).includes(tt))
+      .map((x) => Object.assign(x, { bad: (/karaok|tribute|cover|instrumental/i.test(x.t + x.a) ? 9 : 0) + (/live|remix|mix\b|acoustic|version|demo|edit/i.test(x.t) ? 2 : 0) + (near(bare(x.t)) === tt ? 0 : 1) })).filter((x) => x.bad < 9).sort((x, y) => x.bad - y.bad)[0] || null;
+  }
+  Engine.find = async (t, a) => {
+    const term = encodeURIComponent(bare(t) + " " + a); let r = null;
+    try { const d = await jsonp("https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + term); r = best(d.results.map((x) => ({ t: x.trackName || "", a: x.artistName || "", u: x.previewUrl, c: (x.artworkUrl100 || "").replace("100x100", "600x600") })), t, a); } catch (e) {}
+    if (!r) try { const d = await jsonp("https://api.deezer.com/search?output=jsonp&limit=15&q=" + term); r = best(d.data.map((x) => ({ t: x.title, a: x.artist.name, u: x.preview, c: x.album.cover_big })), t, a); } catch (e) {}
+    return r;
+  };
+  function music(st) {                                       // appelé en continu : fait suivre le son à la partie
+    const s = st.g === "blind" && st.d.s && ["listen", "buzz", "reveal"].includes(st.ph) ? st.d.s[st.d.j] : null, k = s && s.u ? st.run + st.i + "_" + (st.d.re || 0) : "";
+    if (k !== audKey) { audKey = k; aud.pause(); aud.dataset.u = k ? s.u : ""; if (k) { aud.src = s.u; const at = st.ph === "listen" ? 32 - (st.ends - store.now()) / 1000 : 0; if (at > 3) aud.currentTime = Math.min(at, 25); } }
+    const on = k && !st.paused && st.ph !== "buzz";
+    if (on && aud.paused && !aud.ended && !aud.error) aud.play().catch(() => {}); if (!on && !aud.paused) aud.pause();
+  }
   /* ----- images du Zoom : IndexedDB ----- */
   const db = () => new Promise((ok, ko) => { const r = indexedDB.open("noel-zoom", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = ko; });
   const title = (n) => n.replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ").replace(/\s*\(\d+\)$/, "").trim();
@@ -111,6 +136,15 @@ const TV = (() => {
       if (st.ph === "answer") return `<div class="ask"><p class="q">${esc(c.q)}</p><p class="lead">Le plus proche gagne.</p></div>`;
       return `<div class="ask"><p class="q sm">${esc(c.q)}</p><p class="num">${fmt2(c)} <small>${esc(c.u)}</small></p><div class="order est">${(st.d.list || []).map((x, i) => `<div style="--i:${i}">${pface(x.id)}<b>${esc(pname(x.id))}</b><span>${fmt2(c, x.v)}</span>${gain(st.d.won, x.id)}</div>`).join("")}</div></div>`;
     },
+    blind(st) {
+      const s = st.d.s && st.d.s[st.d.j], past = String(st.d.past || "").split(",");
+      if (st.ph === "theme") return `<div class="ask"><div class="chef">${pface(st.d.chef)}<p class="q">${esc(pname(st.d.chef))}, choisis ton thème</p></div><div class="themes">${Object.keys(MUSIC).concat(MIX).map((id, i) => `<span class="${past.includes(id) ? "done" : ""}" style="--i:${i}">${esc(themeName(id))}</span>`).join("")}</div></div>`;
+      if (st.ph === "load") return `<div class="ask"><p class="lead">Le choix de ${esc(pname(st.d.chef))}</p><h1>${esc(themeName(st.d.th))}</h1><p class="lead">Le Krampus fouille dans ses disques…</p></div>`;
+      const bars = `<div class="eq ${st.ph}">${Array.from({ length: 24 }, (_, i) => `<i style="--d:${(i * 37) % 11}"></i>`).join("")}</div>`;
+      if (st.ph === "listen") return `<div class="ask"><p class="lead">${esc(themeName(st.d.th))}, le choix de ${esc(pname(st.d.chef))}</p>${bars}<p class="q">Titre ? Artiste ?</p></div>`;
+      if (st.ph === "buzz") return `<div class="ask"><div class="big-face hot">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}, ta réponse ?</p></div>`;
+      return `<div class="disc">${s.c ? `<img src="${esc(s.c)}" alt="">` : `<div class="vinyl"></div>`}<div><h1>${esc(s.t)}</h1><p class="q">${esc(s.a)}</p><p class="lead">${st.d.won ? `${esc(pname(st.d.who))} a trouvé ${st.d.part === 2 ? "la moitié" : "le titre et l'artiste"}.` : "Personne n'a trouvé."}</p>${s.u ? `<p class="src">Extrait : ${/dzcdn|deezer/.test(s.u) ? "Deezer" : "iTunes"}</p>` : ""}</div></div>`;
+    },
     coul(st) {
       const n = st.d.seq.length, on = alive(st).length, names = (s) => String(s || "").split(",").filter((id) => players()[id]).map((id) => esc(pname(id)));
       if (st.ph === "reveal") {
@@ -161,13 +195,13 @@ const TV = (() => {
     const st = Engine.st, g = game(st.g), n = st.d && st.d.deck ? st.d.deck.length : 0;
     document.body.dataset.ph = st.ph;
     if (!store.ready) return paint("#main", `<div class="ask"><p class="q">Connexion au chalet…</p><p class="lead">${store.denied ? "Firebase refuse l'accès : vérifie les règles de la base." : "Vérifie que l'ordinateur est bien sur Internet."}</p></div>`);
-    const count = g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
+    const count = st.g === "blind" && st.d.s && st.ph !== "scores" ? `<span>${st.d.j + 1} sur ${st.d.s.length}</span>` : g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
     paint("#top", g && !["intro", "kintro", "tirage", "cast"].includes(st.ph) ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
     const view = V[st.ph] || V[st.g];
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
     const dead = st.g === "coul" && !["intro", "scores"].includes(st.ph) ? pids().filter((id) => !alive(st).includes(id) && !String(st.d.fin || "").split(",").includes(id)) : [];
     const ask = ASK.includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
-    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
+    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = ["zoom", "blind"].includes(st.g) && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
       return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out || dead.includes(id) ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
     if (fresh) fit();
     const fx = DATA().fx;
@@ -181,10 +215,11 @@ const TV = (() => {
   let prev = "";
   function sound(st) {
     const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ show: () => {}, repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    ({ show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
+    music(st);
     const pd = $("#pads");
     if (pd && st.ph === "show" && !st.paused) {          // allume les couleurs une par une
       const s = padStep(st.d.seq.length), e = store.now() - st.d.t0 - 900, i = Math.floor(e / s), lit = e >= 0 && i < st.d.seq.length && e % s < s * 0.68 ? i : -1;

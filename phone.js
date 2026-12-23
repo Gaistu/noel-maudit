@@ -74,6 +74,17 @@ const Player = (() => {
       if (st.ph === "answer") return m ? wait("Réponse envoyée", `${c.u ? m.v.toLocaleString("fr-FR") : m.v} ${esc(c.u)}`) + `<button class="link" data-a="redo">Changer ma réponse</button>` : `<p class="pq">${esc(c.q)}</p><label for="num">Ton estimation${c.u ? " en " + esc(c.u) : ""}</label><input id="num" inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="send">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="num">Valider</button>`;
       return got(st);
     },
+    blind(st) {
+      if (st.ph === "theme") {
+        if (st.d.chef !== pid) return wait(esc(pname(st.d.chef)) + " choisit le thème", "Tu peux essayer de l'influencer.");
+        const past = String(st.d.past || "").split(",");
+        return `<h2>À toi de choisir le thème</h2><div class="atts">${Object.keys(MUSIC).concat(MIX).map((id) => `<button class="btn ${past.includes(id) ? "ghost" : "alt"}" data-a="theme" data-v="${id}">${esc(themeName(id))}</button>`).join("")}</div>`;
+      }
+      if (st.ph === "load") return wait(esc(themeName(st.d.th)), "Tends l'oreille, ça commence.");
+      if (st.ph === "listen") return (st.d.out || "").split(",").includes(pid) ? wait("Bloqué", "Tu pourras rejouer au prochain morceau.") : `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
+      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Donne le titre et l'artiste, à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé");
+      return got(st);
+    },
     coul(st) {
       const on = alive(st).includes(pid);
       if (st.ph === "reveal") {
@@ -150,7 +161,7 @@ const Player = (() => {
     lie(_, st) { const t = $("#ans").value.trim(), a = norm(st.d.deck[st.i].a), n = norm(t); if (!t) return (err = "Écris quelque chose."); if (n && (n === a || (a.length > 4 && n.includes(a)))) return (err = "Trop proche de la vérité ! Invente autre chose."); err = ""; send(st, t); },
     num(_, st) { const n = Number($("#num").value.replace(/[\s\u202f.]/g, "").replace(",", ".")); if ($("#num").value.trim() === "" || !isFinite(n)) return (err = "Tape un nombre."); err = ""; send(st, n); },
     redo(_, st) { store.set("in/" + st.key + "/" + pid, null); },
-    buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
+    buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, theme(v) { vib(30); cmd("theme", v, pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
     pen(v) { pen = v; }, size() { size = size > 10 ? 7 : 20; }, undo() { strokes.pop(); redraw(); save(false); }, drawn() { if (!strokes.length) return; clearTimeout(saveT); save(true); }, peek() {},
   };
   /* touches rapides : au contact du doigt, sans attendre le clic */
@@ -177,7 +188,7 @@ const MJ = (() => {
   let ok = mem.get("mj") === "1", tab = "jeu", err = "", sure = "", sureT = null;
   const b = (a, v, t, c) => `<button class="btn ${c || ""}" data-a="${a}" data-v="${esc(v || "")}">${t}</button>`;
   const conf = (a, v, t, c) => b(sure === a + v ? a : "sure", sure === a + v ? v : a + v, sure === a + v ? "Appuie encore pour confirmer" : t, c || "ghost");
-  const LABEL = { intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
+  const LABEL = { intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
   const info = (t, s) => `<div class="info"><small>${t}</small><b>${s}</b></div>`;
   const judge = () => `<div class="duo">${b("judge", "1", "Bonne réponse", "good")}${b("judge", "0", "Raté", "bad")}</div>`;
   function control(st) {
@@ -187,6 +198,14 @@ const MJ = (() => {
     if (st.g === "dessin" && d.who && st.ph !== "scores") h += info("Le vrai sujet", esc(d.sub[d.who]));
     if (st.g === "bon" && d.deck) h += info("La réponse", (d.deck[st.i].u ? fmt(d.deck[st.i].a) : d.deck[st.i].a) + " " + esc(d.deck[st.i].u));
     if (st.g === "vf" && d.deck && st.ph !== "scores") h += info("La réponse", d.deck[st.i].v ? "Vrai" : "Faux") + `<p>${esc(d.deck[st.i].x)}</p>`;
+    if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); h += info("C'est à lui ou elle de choisir", esc(pname(d.chef))) + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2><div class="atts">${Object.keys(MUSIC).concat(MIX).map((id) => b("theme", id, esc(themeName(id)), past.includes(id) ? "ghost" : "alt")).join("")}</div>`; }
+    if (st.g === "blind" && st.ph === "load") h += `<p>La TV cherche les extraits du thème « ${esc(themeName(d.th))} ». Quelques secondes…</p>`;
+    if (st.g === "blind" && d.s && st.ph !== "scores") {
+      const s = d.s[d.j]; h += info(esc(themeName(d.th)) + ", morceau " + (d.j + 1) + " sur " + d.s.length, esc(s.t) + "<br>" + esc(s.a));
+      if (!s.u && st.ph !== "reveal") h += `<p class="err">Extrait introuvable. Lance ce morceau toi-même :</p><a class="btn alt lien" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(s.a + " " + s.t)}">Le chercher sur YouTube</a>`;
+      if (st.ph === "buzz") h += `<p>${esc(pname(d.who))} a buzzé.</p>${b("judge", "3", "Titre et artiste : 3 points", "good")}${b("judge", "2", "Un seul des deux : 2 points", "good")}${b("judge", "0", "Raté", "bad")}`;
+      if (st.ph === "listen" && s.u) h += b("replay", "", "Reprendre l'extrait au début", "alt");
+    }
     if (st.g === "coul" && d.seq && st.ph !== "scores") h += info("La suite", d.seq.split("").map((c) => `<i class="mini c${c}">${PADS[c]}</i>`).join(""));
     if (st.g === "impo" && d.deck && st.ph !== "scores") h += info("Mot secret", esc(d.deck[st.i])) + info("Imposteur", esc(pname(d.imp))) + (st.ph === "last" ? `<p>${esc(pname(d.imp))} a-t-il ou elle deviné le mot ?</p>` + judge() : "");
     if (st.g === "zoom") h += st.ph === "intro" ? (DATA().films ? info("Images prêtes sur la TV", DATA().films) : `<p class="err">Aucune image. Sur la TV, appuie sur « Choisir les images du Zoom », puis lance l'épreuve.</p>`) : d.deck && st.ph !== "scores" ? info("L'objet", esc(d.deck[st.i])) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé.</p>` + judge() : "") : "";
@@ -224,7 +243,7 @@ const MJ = (() => {
     say() { const i = $("#say"); if (i.value.trim()) { cmd("say", i.value.trim(), "mj"); i.value = ""; } },
     wipe() { cmd("reset", "", "mj"); store.set("players", null); },
   };
-  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "draw", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
+  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "draw", "theme", "autre", "replay", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
   return { render, act: (a, v) => { if (A[a]) { if (a !== "sure") sure = ""; A[a](v); vib(10); render(); } } };
 })();
 
