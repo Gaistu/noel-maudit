@@ -138,7 +138,7 @@ const TV = (() => {
     },
     blind(st) {
       const s = st.d.s && st.d.s[st.d.j], past = String(st.d.past || "").split(",");
-      if (st.ph === "theme") return `<div class="ask"><div class="chef">${pface(st.d.chef)}<p class="q">${esc(pname(st.d.chef))}, choisis ton thème</p></div><div class="themes">${Object.keys(MUSIC).concat(MIX).map((id, i) => `<span class="${past.includes(id) ? "done" : ""}" style="--i:${i}">${esc(themeName(id))}</span>`).join("")}</div></div>`;
+      if (st.ph === "theme") return `<div class="ask"><div class="chef">${pface(st.d.chef)}<p class="q">${esc(pname(st.d.chef))}, choisis ton thème</p></div><div class="tgrid">${Object.keys(MUSIC).map((d, i) => `<div style="--i:${i}"><b>${esc(MUSIC[d].name)}</b>${Object.keys(MUSIC[d].styles).map((k) => `<span class="${past.includes(d + "-" + k) ? "done" : ""}">${esc(STYLES[k])}</span>`).join("")}</div>`).join("")}<div style="--i:7"><b>Et aussi</b>${Object.keys(EXTRA).map((k) => `<span class="${past.includes(k) ? "done" : ""}">${esc(EXTRA[k].name)}</span>`).join("")}</div></div></div>`;
       if (st.ph === "load") return `<div class="ask"><p class="lead">Le choix de ${esc(pname(st.d.chef))}</p><h1>${esc(themeName(st.d.th))}</h1><p class="lead">Le Krampus fouille dans ses disques…</p></div>`;
       const bars = `<div class="eq ${st.ph}">${Array.from({ length: 24 }, (_, i) => `<i style="--d:${(i * 37) % 11}"></i>`).join("")}</div>`;
       if (st.ph === "listen") return `<div class="ask"><p class="lead">${esc(themeName(st.d.th))}, le choix de ${esc(pname(st.d.chef))}</p>${bars}<p class="q">Titre ? Artiste ?</p></div>`;

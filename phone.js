@@ -2,6 +2,14 @@
 const cmd = (type, arg, from) => store.set("cmds/" + store.now().toString(36) + uid().slice(-4), { type, arg: arg == null ? "" : String(arg), from });
 const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
+/* choix du thème en deux temps : décennie, puis style (joueur et maître du jeu) */
+let decade = "";
+function themePick(past) {
+  const bt = (a, v, n, c) => `<button class="btn ${c || (past.includes(v) ? "ghost" : "alt")}" data-a="${a}" data-v="${v}">${esc(n)}</button>`;
+  if (decade) return `<h2>${esc(MUSIC[decade].name)} : quel style ?</h2><div class="atts">${Object.keys(MUSIC[decade].styles).map((s) => bt("theme", decade + "-" + s, STYLES[s])).join("")}</div>${bt("theme", decade, "Un peu de tout")}<button class="link" data-a="decade" data-v="">Changer de décennie</button>`;
+  return `<div class="atts">${Object.keys(MUSIC).map((d) => bt("decade", d, MUSIC[d].name, "alt")).join("")}</div><h2>Hors décennie</h2><div class="atts">${Object.keys(EXTRA).map((k) => bt("theme", k, EXTRA[k].name)).join("")}</div>`;
+}
+
 const Player = (() => {
   let pid = mem.get("pid") || "", sel = "", err = "", strokes = [], drawKey = "", pen = "#12060f", size = 7, sent = "", lastHold = "";
   const send = (st, v, more) => store.set("in/" + st.key + "/" + pid, Object.assign({ v, t: SV }, more));
@@ -78,7 +86,7 @@ const Player = (() => {
       if (st.ph === "theme") {
         if (st.d.chef !== pid) return wait(esc(pname(st.d.chef)) + " choisit le thème", "Tu peux essayer de l'influencer.");
         const past = String(st.d.past || "").split(",");
-        return `<h2>À toi de choisir le thème</h2><div class="atts">${Object.keys(MUSIC).concat(MIX).map((id) => `<button class="btn ${past.includes(id) ? "ghost" : "alt"}" data-a="theme" data-v="${id}">${esc(themeName(id))}</button>`).join("")}</div>`;
+        return (decade ? "" : `<h2>À toi de choisir</h2>`) + themePick(past);
       }
       if (st.ph === "load") return wait(esc(themeName(st.d.th)), "Tends l'oreille, ça commence.");
       if (st.ph === "listen") return (st.d.out || "").split(",").includes(pid) ? wait("Bloqué", "Tu pourras rejouer au prochain morceau.") : `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
@@ -161,7 +169,7 @@ const Player = (() => {
     lie(_, st) { const t = $("#ans").value.trim(), a = norm(st.d.deck[st.i].a), n = norm(t); if (!t) return (err = "Écris quelque chose."); if (n && (n === a || (a.length > 4 && n.includes(a)))) return (err = "Trop proche de la vérité ! Invente autre chose."); err = ""; send(st, t); },
     num(_, st) { const n = Number($("#num").value.replace(/[\s\u202f.]/g, "").replace(",", ".")); if ($("#num").value.trim() === "" || !isFinite(n)) return (err = "Tape un nombre."); err = ""; send(st, n); },
     redo(_, st) { store.set("in/" + st.key + "/" + pid, null); },
-    buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, theme(v) { vib(30); cmd("theme", v, pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
+    buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, decade(v) { decade = v; }, theme(v) { vib(30); decade = ""; cmd("theme", v, pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
     pen(v) { pen = v; }, size() { size = size > 10 ? 7 : 20; }, undo() { strokes.pop(); redraw(); save(false); }, drawn() { if (!strokes.length) return; clearTimeout(saveT); save(true); }, peek() {},
   };
   /* touches rapides : au contact du doigt, sans attendre le clic */
@@ -198,7 +206,7 @@ const MJ = (() => {
     if (st.g === "dessin" && d.who && st.ph !== "scores") h += info("Le vrai sujet", esc(d.sub[d.who]));
     if (st.g === "bon" && d.deck) h += info("La réponse", (d.deck[st.i].u ? fmt(d.deck[st.i].a) : d.deck[st.i].a) + " " + esc(d.deck[st.i].u));
     if (st.g === "vf" && d.deck && st.ph !== "scores") h += info("La réponse", d.deck[st.i].v ? "Vrai" : "Faux") + `<p>${esc(d.deck[st.i].x)}</p>`;
-    if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); h += info("C'est à lui ou elle de choisir", esc(pname(d.chef))) + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2><div class="atts">${Object.keys(MUSIC).concat(MIX).map((id) => b("theme", id, esc(themeName(id)), past.includes(id) ? "ghost" : "alt")).join("")}</div>`; }
+    if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); h += info("C'est à lui ou elle de choisir", esc(pname(d.chef))) + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2>` + themePick(past); }
     if (st.g === "blind" && st.ph === "load") h += `<p>La TV cherche les extraits du thème « ${esc(themeName(d.th))} ». Quelques secondes…</p>`;
     if (st.g === "blind" && d.s && st.ph !== "scores") {
       const s = d.s[d.j]; h += info(esc(themeName(d.th)) + ", morceau " + (d.j + 1) + " sur " + d.s.length, esc(s.t) + "<br>" + esc(s.a));
@@ -238,12 +246,12 @@ const MJ = (() => {
   const pass = (t) => (v) => cmd(t, v, "mj");
   const A = {
     pin() { if ($("#pin").value.trim() === CONFIG.pin) { ok = true; mem.set("mj", "1"); stayAwake(); } else err = "Mauvais code."; },
-    tab(v) { tab = v; }, sure(v) { sure = v; clearTimeout(sureT); sureT = setTimeout(() => { sure = ""; render(); }, 3500); },
+    tab(v) { tab = v; }, decade(v) { decade = v; }, theme(v) { decade = ""; cmd("theme", v, "mj"); }, sure(v) { sure = v; clearTimeout(sureT); sureT = setTimeout(() => { sure = ""; render(); }, 3500); },
     adj(v) { const [id, n] = v.split("|"); store.set("pts/adj" + uid() + "/" + id, +n); }, kick(v) { store.set("players/" + v, null); },
     say() { const i = $("#say"); if (i.value.trim()) { cmd("say", i.value.trim(), "mj"); i.value = ""; } },
     wipe() { cmd("reset", "", "mj"); store.set("players", null); },
   };
-  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "draw", "theme", "autre", "replay", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
+  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "draw", "autre", "replay", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
   return { render, act: (a, v) => { if (A[a]) { if (a !== "sure") sure = ""; A[a](v); vib(10); render(); } } };
 })();
 

@@ -177,8 +177,13 @@ const Engine = (() => {
         return shuffle(l)[0] || here(cur)[0] || null;
       },
       fresh: (d) => Object.assign(d, { k: 0, out: "", who: null, left: 0, won: null, part: null }),
+      // un morceau déjà passé ne revient pas, quel que soit le thème, tant qu'il en reste assez de nouveaux
+      draw(list, n) {
+        const used = String((DATA().used || {}).bt || "").split(","), num = (x) => String(ALLSONGS.indexOf(x)), fresh = shuffle(list.filter((x) => !used.includes(num(x))));
+        return fresh.concat(shuffle(list.filter((x) => used.includes(num(x))))).slice(0, n);
+      },
       async load(th) {
-        const run = cur.run, n = game("blind").rounds, cand = pick("bt_" + th, SONGS(th), Math.min(n + 4, SONGS(th).length)); go("load", 0, { th, s: null });
+        const run = cur.run, n = game("blind").rounds, cand = this.draw(SONGS(th), n + 4); go("load", 0, { th, s: null });
         const ok = [], ko = [];
         for (const c of cand) {                              // un par un, pour ménager le service d'extraits
           if (ok.length >= n) break;
@@ -187,7 +192,9 @@ const Engine = (() => {
           r ? ok.push({ t, a, u: r.u, c: r.c || "" }) : ko.push({ t, a, u: "", c: "" });
           if (!ok.length && ko.length >= 3) { for (const x of cand.slice(ko.length)) { const [t2, a2] = x.split("|"); ko.push({ t: t2, a: a2, u: "", c: "" }); } break; }     // service injoignable : mode manuel
         }
-        const s = ok.concat(ko).slice(0, n); go("listen", this.secs(s[0]), this.fresh({ s, j: 0, past: (cur.d.past ? cur.d.past + "," : "") + th }));
+        const s = ok.concat(ko).slice(0, n), nums = s.map((x) => String(ALLSONGS.indexOf(x.t + "|" + x.a)));
+        store.set("used/bt", String((DATA().used || {}).bt || "").split(",").filter((x) => x && !nums.includes(x)).concat(nums).join(","));
+        go("listen", this.secs(s[0]), this.fresh({ s, j: 0, past: (cur.d.past ? cur.d.past + "," : "") + th }));
       },
       tick(st) {
         if (st.ph === "theme" && !players()[st.d.chef] && here(st).length) return go("theme", 0, { chef: this.chef() });
@@ -204,7 +211,7 @@ const Engine = (() => {
         st.d.j + 1 < st.d.s.length ? go("listen", this.secs(st.d.s[st.d.j + 1]), this.fresh({ j: st.d.j + 1 })) : go("theme", 0, this.fresh({ s: null, chef: this.chef() }));
       },
       cmd(st, type, arg, from) {
-        if (type === "theme" && st.ph === "theme" && (arg === MIX || MUSIC[arg]) && (from === "mj" || from === st.d.chef)) {
+        if (type === "theme" && st.ph === "theme" && SONGS(arg) && (from === "mj" || from === st.d.chef)) {
           store.set("btq", String(DATA().btq || "").split(",").filter((x) => x && x !== st.d.chef).concat(st.d.chef).join(","));
           return this.load(arg);
         }
