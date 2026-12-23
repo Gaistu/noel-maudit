@@ -164,6 +164,37 @@ const Engine = (() => {
         } else nextRound(() => go("answer", 40, { list: null, won: null }));
       },
     },
+    /* ---------- Les Couleurs maudites ---------- */
+    coul: {
+      voters: (st) => alive(st),
+      begin() { this.set({ deck: shuffle([1, 2]).slice(0, game("coul").rounds) }); },
+      set(d) { let seq = ""; while (seq.length < game("coul").start) seq += Math.floor(Math.random() * 4); this.show(Object.assign(d, { seq, on: here(cur).join(","), fin: null })); },
+      show(d) { const n = d.seq.length; go("show", 1.2 + (n * padStep(n)) / 1000, Object.assign(d, { k: n, t0: Math.round(store.now()), nc: 1, lost: null, won: null })); },
+      next(st) {
+        const n = st.d.seq.length;
+        if (st.ph === "show") return go("repeat", 8 + n * 1.3, { nc: null });
+        if (st.ph === "repeat") {
+          const l = alive(st), good = l.filter((id) => val(st, id) === st.d.seq), lost = l.filter((id) => !good.includes(id)), m = {};
+          good.forEach((id) => (m[id] = 1)); const won = award(m, "l" + n);
+          const fin = good.length < 2 || n >= game("coul").max, champs = good.length ? good : lost;
+          if (fin) { const b = {}; champs.forEach((id) => (b[id] = 3)); award(b, "win"); champs.forEach((id) => (won[id] = (won[id] || 0) + 3)); }
+          return go("reveal", fin ? 10 : 4, { on: good.join(","), lost: lost.join(","), fin: fin ? champs.join(",") : null, won });
+        }
+        if (st.d.fin) nextRound(() => this.set(Object.assign({}, cur.d)));
+        else this.show(Object.assign({}, cur.d, { seq: st.d.seq + Math.floor(Math.random() * 4) }));
+      },
+    },
+    /* ---------- Vrai ou faux ---------- */
+    vf: {
+      begin() { go("vote", game("vf").secs, { deck: pick("vf", CONTENT.vf, game("vf").rounds), serie: null }); },
+      next(st) {
+        if (st.ph === "vote") {
+          const good = String(st.d.deck[st.i].v), m = {}, votes = {}, serie = {}, old = st.d.serie || {};
+          for (const id of here(st)) { const v = val(st, id); if (v != null) votes[id] = v; if (v === good) { serie[id] = (old[id] || 0) + 1; m[id] = serie[id] >= 3 ? 2 : 1; } }
+          go("reveal", 9, { votes, serie, won: award(m) });
+        } else nextRound(() => go("vote", game("vf").secs, { votes: null, won: null }));
+      },
+    },
     /* ---------- Mime express ---------- */
     mime: {
       begin() { const pl = shuffle(here(cur)); go("ready", 0, this.turn({ deck: pl }, 0)); },
@@ -287,7 +318,7 @@ const Engine = (() => {
     if (G && G.cmd) G.cmd(st, c.type, c.arg, c.from);
   }
 
-  function voters(st) { const G = E[st.g]; return G && G.voters && st.ph === "guess" ? G.voters(st) : here(st); }
+  function voters(st) { const G = E[st.g]; return G && G.voters && ["guess", "repeat"].includes(st.ph) ? G.voters(st) : here(st); }
   function tick() {
     if (!active || !store.ready) return;
     if (DATA().engine && DATA().engine !== me) { active = false; if (api.lost) api.lost(); return; }

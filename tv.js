@@ -8,6 +8,7 @@ const TV = (() => {
     g.gain.setValueAtTime(v || 0.12, s); g.gain.exponentialRampToValueAtTime(0.0001, s + t); o.connect(g).connect(ctx.destination); o.start(s); o.stop(s + t);
   }
   const S = {
+    col: (i) => tone([262, 330, 415, 554][i], 0.42, "triangle", 0.2),
     tick: () => tone(900, 0.05, "square", 0.05), bell: () => [660, 880, 1320].forEach((f, i) => tone(f, 0.9, "sine", 0.1, i * 0.12)),
     go: () => { tone(110, 0.5, "sawtooth", 0.1, 0, 55); tone(440, 0.4, "triangle", 0.1, 0.15); }, buzz: () => tone(180, 0.45, "sawtooth", 0.16, 0, 120),
     boom: () => { tone(120, 1.4, "sawtooth", 0.3, 0, 25); tone(60, 1.6, "square", 0.25, 0, 20); }, good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, "triangle", 0.12, i * 0.09)),
@@ -110,6 +111,22 @@ const TV = (() => {
       if (st.ph === "answer") return `<div class="ask"><p class="q">${esc(c.q)}</p><p class="lead">Le plus proche gagne.</p></div>`;
       return `<div class="ask"><p class="q sm">${esc(c.q)}</p><p class="num">${fmt2(c)} <small>${esc(c.u)}</small></p><div class="order est">${(st.d.list || []).map((x, i) => `<div style="--i:${i}">${pface(x.id)}<b>${esc(pname(x.id))}</b><span>${fmt2(c, x.v)}</span>${gain(st.d.won, x.id)}</div>`).join("")}</div></div>`;
     },
+    coul(st) {
+      const n = st.d.seq.length, on = alive(st).length, names = (s) => String(s || "").split(",").filter((id) => players()[id]).map((id) => esc(pname(id)));
+      if (st.ph === "reveal") {
+        const f = names(st.d.fin), l = names(st.d.lost);
+        return `<div class="ask">${st.d.fin ? `<div class="faces">${st.d.fin.split(",").map(pface).join("")}</div><h1>${f.length > 1 ? "Les derniers survivants" : f[0] + " survit"}</h1><p class="lead">${f.length > 1 ? f.join(", ") + ". " : ""}La suite comptait ${n} couleurs.</p>` : `<p class="q">${l.length ? (l.length > 1 ? "Éliminés : " : "Éliminé : ") + l.join(", ") : "Tout le monde a réussi"}</p><p class="lead">Encore ${on} en vie. Une couleur de plus…</p>`}
+          <div class="soluce">${st.d.seq.split("").map((c) => `<i class="c${c}">${PADS[c]}</i>`).join("")}</div></div>`;
+      }
+      return `<div class="simon ${st.ph}"><div class="pads" id="pads">${PADS.map((p, i) => `<i class="c${i}">${p}</i>`).join("")}</div><div><p class="num">${n} <small>couleurs</small></p><p class="q">${st.ph === "show" ? "Regarde bien…" : "À vous !"}</p><p class="lead">${on} joueur${on > 1 ? "s" : ""} encore en vie</p></div></div>`;
+    },
+    vf(st) {
+      const c = st.d.deck[st.i];
+      if (st.ph === "vote") return `<div class="ask"><p class="q">${esc(c.q)}</p><p class="lead">Vrai ou faux ?</p></div>`;
+      const v = st.d.votes || {}, camp = (k, t) => `<div class="camp ${c.v === +k ? "good" : ""}"><b>${t}</b><span class="vs">${Object.keys(v).filter((id) => v[id] === k).map(pface).join("") || "<small>Personne</small>"}</span></div>`;
+      const hot = Object.entries(st.d.serie || {}).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
+      return `<div class="ask"><p class="q sm">${esc(c.q)}</p><p class="verdict ${c.v ? "v" : "f"}">${c.v ? "Vrai" : "Faux"}</p><p class="lead">${esc(c.x)}</p><div class="camps">${camp("1", "Vrai")}${camp("0", "Faux")}</div>${hot.length ? `<p class="serie">En série : ${hot.map(([id, n]) => `${esc(pname(id))} ×${n}`).join(", ")}</p>` : ""}</div>`;
+    },
     mime(st) {
       if (st.ph === "ready") return `<div class="ask"><div class="big-face">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}, viens devant la TV.</p><p class="lead">Lance le chrono depuis ton téléphone quand tu es en place.</p></div>`;
       const l = (st.d.log || "").split("|").filter(Boolean).map((x) => x.split("~"));
@@ -148,9 +165,10 @@ const TV = (() => {
     paint("#top", g && !["intro", "kintro", "tirage", "cast"].includes(st.ph) ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
     const view = V[st.ph] || V[st.g];
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
+    const dead = st.g === "coul" && !["intro", "scores"].includes(st.ph) ? pids().filter((id) => !alive(st).includes(id) && !String(st.d.fin || "").split(",").includes(id)) : [];
     const ask = ASK.includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
     paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
-      return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
+      return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out || dead.includes(id) ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
     if (fresh) fit();
     const fx = DATA().fx;
     if (fxSeen === null) fxSeen = fx ? fx.id : "";
@@ -163,10 +181,15 @@ const TV = (() => {
   let prev = "";
   function sound(st) {
     const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "kr" ? S.boom : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    ({ show: () => {}, repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
+    const pd = $("#pads");
+    if (pd && st.ph === "show" && !st.paused) {          // allume les couleurs une par une
+      const s = padStep(st.d.seq.length), e = store.now() - st.d.t0 - 900, i = Math.floor(e / s), lit = e >= 0 && i < st.d.seq.length && e % s < s * 0.68 ? i : -1;
+      if (pd.dataset.i !== String(lit)) { pd.dataset.i = lit; [...pd.children].forEach((x, k) => x.classList.toggle("lit", lit >= 0 && +st.d.seq[lit] === k)); if (lit >= 0) S.col(+st.d.seq[lit]); }
+    }
     const tc = $("#tcard");
     if (tc && st.ph === "tirage") {                      // la carte défile, puis s'arrête sur le personnage
       const e = store.now() - st.d.t0, fin = e > 3000, step = Math.floor(Math.sqrt(Math.max(0, e) / 3000) * 22);
