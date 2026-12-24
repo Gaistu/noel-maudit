@@ -1,5 +1,6 @@
 /* ÉCRAN TV — affichage + son + images du Zoom (gardées sur cet ordinateur, jamais envoyées en ligne) */
 const TV = (() => {
+  let hunt = "", busy = false;
   let ctx = null, started = false, films = [], fxSeen = null, lastTick = 0, lastS = -1;
   /* ----- sons ----- */
   function tone(f, t, type, v, at, f2) {
@@ -63,7 +64,6 @@ const TV = (() => {
   }
   async function delFilm(key) { const d = await db(), t = d.transaction("f", "readwrite"); t.objectStore("f").delete(key); t.oncomplete = loadFilms; }
   /* va chercher des photos d'objets sur Wikipédia et les garde sur cet ordinateur */
-  let hunt = "", busy = false;
   async function webFilms() {
     if (busy) return; busy = true; hunt = "Recherche des photos sur Wikipédia…"; prep();
     const have = films.map((f) => norm(f.n)), want = OBJECTS.map((o) => { const [p, a] = o.split("="); return { p, a: a || p }; }).filter((o) => !have.includes(norm(o.a))); let ok = 0;
@@ -79,7 +79,7 @@ const TV = (() => {
         try { const b = await (await fetch(f.u)).blob(); if (!b.type.startsWith("image/")) continue; const d = await db(); await new Promise((y, n) => { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(b, f.a + ".jpg"); t.oncomplete = y; t.onerror = n; }); } catch (e) {}
       }
       busy = false; hunt = found.length ? "" : "Aucune photo trouvée."; if (!found.length) return prep();
-    } catch (e) { hunt = "Wikipédia ne répond pas. Réessaie, ou choisis tes propres photos."; busy = false; return prep(); }
+    } catch (e) { hunt = "Wikipédia ne répond pas. Réessaie un peu plus tard."; busy = false; return prep(); }
     loadFilms();
   }
   async function clearFilms() { const d = await db(), t = d.transaction("f", "readwrite"); t.objectStore("f").clear(); t.oncomplete = loadFilms; }
@@ -89,8 +89,7 @@ const TV = (() => {
   const gain = (won, id) => (won && won[id] ? `<em class="${won[id] < 0 ? "neg" : ""}">${plus(won[id])}</em>` : "");
   const gains = (won) => { const l = Object.entries(won || {}).sort((a, b) => b[1] - a[1]); return `<div class="gains">${l.length ? l.map(([id]) => who(id, gain(won, id))).join("") : "<p>Personne ne marque. La bûche ricane.</p>"}</div>`; };
   const board = (rows) => `<ol class="board">${rows.map((r, i) => `<li style="--i:${i}"><span class="pos">${r.pos}</span>${pface(r.id)}<b>${esc(pname(r.id))}</b><strong>${r.n}</strong></li>`).join("")}</ol>`;
-  const films0 = () => `<div class="films"><label class="tvbtn" for="filmin">Choisir les images du Zoom</label><input id="filmin" type="file" accept="image/*" multiple>
-    <span>${films.length ? films.length + (films.length > 1 ? " images prêtes" : " image prête") : "Nomme chaque photo avec l'objet à trouver, par exemple Passoire.jpg"}</span>${films.length ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</div>`;
+  const films0 = () => `<div class="films">${films.length > 7 ? `<span>${films.length} photos prêtes</span>` : `<button class="tvbtn" data-tv="web" ${busy ? "disabled" : ""}>Chercher les photos</button><span>${hunt || (films.length ? "Il faut au moins 8 photos." : "Aucune photo pour l'instant.")}</span>`}</div>`;
 
   const V = {
     lobby() {
@@ -222,6 +221,7 @@ const TV = (() => {
     document.body.dataset.ph = st.ph;
     if (!store.ready) return paint("#main", `<div class="ask"><p class="q">Connexion au chalet…</p><p class="lead">${store.denied ? "Firebase refuse l'accès : vérifie les règles de la base." : "Vérifie que l'ordinateur est bien sur Internet."}</p></div>`);
     const count = st.g === "blind" && st.d.s && st.ph !== "scores" ? `<span>${st.d.j + 1} sur ${st.d.s.length}</span>` : g && n > 1 && !["intro", "scores"].includes(st.ph) ? `<span>${st.i + 1} sur ${n}</span>` : st.g === "dessin" && st.d.order && st.ph !== "scores" ? `<span>${st.d.k + 1} sur ${st.d.order.length}</span>` : "";
+    if (busy !== null && st.g === "zoom" && st.ph === "intro") delete last["#main"];
     paint("#top", g && !["intro", "kintro", "tirage", "cast"].includes(st.ph) ? `<b class="gname">${esc(g.name)}</b>${count}${st.ph === "act" && !st.paused ? "" : clock(st)}` : "");
     const view = V[st.ph] || V[st.g];
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
@@ -264,15 +264,39 @@ const TV = (() => {
     requestAnimationFrame(frame);
   }
   /* page de préparation, vue par le maître du jeu avant de lancer l'écran */
+  let panel = false;
   function prep() {
-    const e = $("#prep"); if (!e) return; const y = $(".gal") ? $(".gal").scrollTop : 0;
-    e.innerHTML = films0() + `<div class="films"><button class="tvbtn" data-tv="web" ${busy ? "disabled" : ""}>Chercher des photos toutes prêtes</button><span>${hunt || "Des objets du quotidien, pris sur Wikipédia. Retire ensuite les photos ratées."}</span></div>` + (films.length ? `<div class="gal">${films.map((f) => `<figure><img src="${f.url}" alt=""><button data-tv="del" data-k="${esc(f.key)}" aria-label="Retirer ${esc(f.n)}">×</button><figcaption>${esc(f.n)}</figcaption></figure>`).join("")}</div>` : "");
+    if (started) return render();
+    const e = $("#prep"); if (!e) return; const y = $(".gal") ? $(".gal").scrollTop : 0, n = films.length;
+    e.innerHTML = panel ? `<div class="panel"><header><h2>Photos du Zoom maudit</h2><button class="tvbtn" data-tv="panel">Fermer</button></header>
+        <p>${hunt || (n ? n + (n > 1 ? " photos prêtes. " : " photo prête. ") + "Retire celles qui sont ratées avec la croix. Garde-en au moins 8." : "Aucune photo pour l'instant.")}</p>
+        <div class="gal">${films.map((f) => `<figure><img src="${f.url}" alt=""><button data-tv="del" data-k="${esc(f.key)}" aria-label="Retirer ${esc(f.n)}">×</button><figcaption>${esc(f.n)}</figcaption></figure>`).join("")}</div>
+        <footer><button class="tvlink" data-tv="web" ${busy ? "disabled" : ""}>Rechercher les photos manquantes</button><label class="tvlink" for="filmin">Ajouter mes propres photos</label><input id="filmin" type="file" accept="image/*" multiple>${n ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</footer></div>`
+      : `<button class="chip" data-tv="panel">${hunt || (n ? `Photos du Zoom : ${n} prêtes` : "Photos du Zoom : aucune")}<span>Voir</span></button>`;
     if ($(".gal")) $(".gal").scrollTop = y;
+  }
+  /* neige et braises : écrans d'attente seulement */
+  function snow() {
+    const c = document.createElement("canvas"), x = c.getContext("2d"), P = []; c.id = "snow"; document.body.appendChild(c);
+    const size = () => { c.width = innerWidth / 2; c.height = innerHeight / 2; }; size(); addEventListener("resize", size);
+    for (let i = 0; i < 110; i++) P.push({ x: Math.random(), y: Math.random(), r: 0.5 + Math.random() * 1.6, v: 0.0006 + Math.random() * 0.0016, w: Math.random() * 6.3, e: i % 6 === 0 });
+    let last = 0;
+    (function f(now) {
+      requestAnimationFrame(f); const on = ["boot", "lobby", "final", "cast"].includes(document.body.dataset.ph); c.hidden = !on; if (!on || now - last < 33) return; last = now;
+      x.clearRect(0, 0, c.width, c.height);
+      for (const p of P) {
+        p.y += p.e ? -p.v * 0.8 : p.v; p.x += Math.sin(now / 1500 + p.w) * 0.0004; if (p.y > 1.02) p.y = -0.02; if (p.y < -0.02) p.y = 1.02;
+        x.globalAlpha = p.e ? 0.35 + 0.4 * Math.sin(now / 300 + p.w) ** 2 : 0.25 + p.r * 0.25; x.fillStyle = p.e ? "#ff4a3a" : "#fff"; x.beginPath(); x.arc(p.x * c.width, p.y * c.height, p.r * (c.height / 460), 0, 6.3); x.fill();
+      }
+    })(0);
   }
   function boot() {
     document.body.className = "tv";
     $("#app").innerHTML = `<header id="top"></header><main id="main"></main><footer id="foot"></footer>`; $("#fx").innerHTML = "";
-    $("#main").innerHTML = `<div class="ask"><h1>Noël Maudit</h1><p class="lead">Cet écran affiche le jeu et fait tourner les épreuves. Laisse-le ouvert toute la soirée.</p><button class="tvbtn" id="tvgo">Lancer l'écran TV</button><div id="prep"></div></div>`; prep(); loadFilms();
+document.body.dataset.ph = "boot"; snow();
+    $("#main").innerHTML = `<div class="boot"><div class="b-top"><h1>Noël Maudit</h1><p class="lead">${GAMES.length} épreuves, ${PERSONAS.length} invités et un Krampus qui a faim.</p><button class="tvbtn" id="tvgo">Lancer l'écran TV</button></div>
+      <div class="fan">${["renne", "lutin", "mere", "reine", "veuve", "bonhomme", "sapin"].map((id, i) => `<img src="p-${id}.webp" alt="" style="--n:${i - 3};--a:${Math.abs(i - 3)}">`).join("")}</div></div><div id="prep"></div>`;
+    prep(); loadFilms().then(() => { if (films.length < 8 && !mem.get("nophoto")) webFilms(); });            // photos du Zoom : la TV va les chercher toute seule
     $("#tvgo").onclick = () => {
       started = true; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
       if (!Q.get("nofull") && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
@@ -281,7 +305,7 @@ const TV = (() => {
     };
     Engine.lost = () => { $("#fx").innerHTML = `<div class="splash stay"><h1>Un autre écran TV a pris la main</h1><p>Recharge cette page pour la reprendre.</p></div>`; };
     document.addEventListener("change", (e) => { if (e.target.id === "filmin") addFilms(e.target.files); });
-    document.addEventListener("click", (e) => { const x = e.target.closest("[data-tv]"); if (!x) return; if (x.dataset.tv === "clear") clearFilms(); if (x.dataset.tv === "del") delFilm(x.dataset.k); if (x.dataset.tv === "web") webFilms(); });
+    document.addEventListener("click", (e) => { const x = e.target.closest("[data-tv]"); if (!x) return; if (x.dataset.tv === "panel") { panel = !panel; prep(); } if (x.dataset.tv === "clear") { mem.set("nophoto", "1"); clearFilms(); } if (x.dataset.tv === "del") delFilm(x.dataset.k); if (x.dataset.tv === "web") { mem.set("nophoto", null); webFilms(); } });
   }
   return { boot, render };
 })();
