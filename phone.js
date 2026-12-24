@@ -80,7 +80,7 @@ const Player = (() => {
     },
     bon(st) {
       const c = st.d.deck[st.i], m = mine(st);
-      if (st.ph === "answer") return m ? wait("Réponse envoyée", `${c.u ? m.v.toLocaleString("fr-FR") : m.v} ${esc(c.u)}`) + `<button class="link" data-a="redo">Changer ma réponse</button>` : `<p class="pq">${esc(c.q)}</p><label for="num">Ton estimation${c.u ? " en " + esc(c.u) : ""}</label><input id="num" inputmode="numeric" maxlength="10" autocomplete="off" enterkeyhint="send">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="num">Valider</button>`;
+      if (st.ph === "answer") return m ? wait("Réponse envoyée", `${c.u ? m.v.toLocaleString("fr-FR") : m.v} ${esc(c.u)}`) + `<button class="link" data-a="redo">Changer ma réponse</button>` : `<p class="pq">${esc(c.q)}</p><label for="num">Ton estimation${c.u ? " en " + esc(c.u) : ""}</label><input id="num" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="send">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="num">Valider</button>`;
       return got(st);
     },
     blind(st) {
@@ -169,7 +169,7 @@ const Player = (() => {
     kcount(_, st) { const n = parseInt($("#num").value, 10); if (isNaN(n)) return (err = "Tape un nombre."); err = ""; kr(n, "Tu as compté " + n); },
     pick(v, st) { vib(15); send(st, ["faux", "dessin"].includes(st.g) ? +v : v); },
     lie(_, st) { const t = $("#ans").value.trim(), a = norm(st.d.deck[st.i].a), n = norm(t); if (!t) return (err = "Écris quelque chose."); if (n && (n === a || (a.length > 4 && n.includes(a)))) return (err = "Trop proche de la vérité ! Invente autre chose."); err = ""; send(st, t); },
-    num(_, st) { const n = Number($("#num").value.replace(/[\s\u202f.]/g, "").replace(",", ".")); if ($("#num").value.trim() === "" || !isFinite(n)) return (err = "Tape un nombre."); err = ""; send(st, n); },
+    num(_, st) { let x = $("#num").value.replace(/[\s\u202f\u00a0]/g, ""); if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, ""); const n = Number(x.replace(",", ".")); /* « 8,3 », « 8.3 » et « 40.075 » acceptés */ if ($("#num").value.trim() === "" || !isFinite(n)) return (err = "Tape un nombre."); err = ""; send(st, n); },
     redo(_, st) { store.set("in/" + st.key + "/" + pid, null); },
     buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, decade(v) { decade = v; }, theme(v) { vib(30); decade = ""; cmd("theme", v, pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
     pen(v) { pen = v; }, size() { size = size > 10 ? 7 : 20; }, undo() { strokes.pop(); redraw(); save(false); }, drawn() { if (!strokes.length) return; clearTimeout(saveT); save(true); }, peek() {},

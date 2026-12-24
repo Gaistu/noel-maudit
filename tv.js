@@ -52,7 +52,7 @@ const TV = (() => {
       const d = await db(), s = d.transaction("f").objectStore("f");
       const all = (r) => new Promise((ok) => (r.onsuccess = () => ok(r.result)));
       const [k, v] = await Promise.all([all(s.getAllKeys()), all(s.getAll())]);
-      films.forEach((f) => URL.revokeObjectURL(f.url)); films = k.map((n, i) => ({ n: title(n), url: URL.createObjectURL(v[i]) }));
+      films.forEach((f) => URL.revokeObjectURL(f.url)); films = k.map((n, i) => ({ key: n, n: title(n), url: URL.createObjectURL(v[i]) }));
     } catch (e) {}
     Engine.films(films.map((f) => f.n)); started ? render() : prep();
   }
@@ -60,6 +60,27 @@ const TV = (() => {
     const d = await db(), t = d.transaction("f", "readwrite"), s = t.objectStore("f");
     for (const f of list) if (f.type.startsWith("image/")) s.put(f, f.name);
     t.oncomplete = loadFilms;
+  }
+  async function delFilm(key) { const d = await db(), t = d.transaction("f", "readwrite"); t.objectStore("f").delete(key); t.oncomplete = loadFilms; }
+  /* va chercher des photos d'objets sur Wikipédia et les garde sur cet ordinateur */
+  let hunt = "", busy = false;
+  async function webFilms() {
+    if (busy) return; busy = true; hunt = "Recherche des photos sur Wikipédia…"; prep();
+    const have = films.map((f) => norm(f.n)), want = OBJECTS.map((o) => { const [p, a] = o.split("="); return { p, a: a || p }; }).filter((o) => !have.includes(norm(o.a))); let ok = 0;
+    try {
+      const found = [];
+      for (let i = 0; i < want.length; i += 40) {
+        const part = want.slice(i, i + 40), u = "https://fr.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=1280&pilimit=50&titles=" + encodeURIComponent(part.map((o) => o.p).join("|"));
+        const q = (await (await fetch(u)).json()).query, by = {}; for (const p of q.pages || []) by[p.title] = p;
+        for (const o of part) { let k = o.p; for (const m of (q.normalized || []).concat(q.redirects || [])) if (m.from === k) k = m.to; const p = by[k]; if (p && p.thumbnail && !/\.(svg|gif|webm|ogv)$/i.test(p.pageimage || "")) found.push({ a: o.a, u: p.thumbnail.source }); }
+      }
+      for (const f of found) {
+        hunt = `Photo ${++ok} sur ${found.length}…`; prep();
+        try { const b = await (await fetch(f.u)).blob(); if (!b.type.startsWith("image/")) continue; const d = await db(); await new Promise((y, n) => { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(b, f.a + ".jpg"); t.oncomplete = y; t.onerror = n; }); } catch (e) {}
+      }
+      busy = false; hunt = found.length ? "" : "Aucune photo trouvée."; if (!found.length) return prep();
+    } catch (e) { hunt = "Wikipédia ne répond pas. Réessaie, ou choisis tes propres photos."; busy = false; return prep(); }
+    loadFilms();
   }
   async function clearFilms() { const d = await db(), t = d.transaction("f", "readwrite"); t.objectStore("f").clear(); t.oncomplete = loadFilms; }
 
@@ -243,7 +264,11 @@ const TV = (() => {
     requestAnimationFrame(frame);
   }
   /* page de préparation, vue par le maître du jeu avant de lancer l'écran */
-  function prep() { const e = $("#prep"); if (e) e.innerHTML = films0(); }
+  function prep() {
+    const e = $("#prep"); if (!e) return; const y = $(".gal") ? $(".gal").scrollTop : 0;
+    e.innerHTML = films0() + `<div class="films"><button class="tvbtn" data-tv="web" ${busy ? "disabled" : ""}>Chercher des photos toutes prêtes</button><span>${hunt || "Des objets du quotidien, pris sur Wikipédia. Retire ensuite les photos ratées."}</span></div>` + (films.length ? `<div class="gal">${films.map((f) => `<figure><img src="${f.url}" alt=""><button data-tv="del" data-k="${esc(f.key)}" aria-label="Retirer ${esc(f.n)}">×</button><figcaption>${esc(f.n)}</figcaption></figure>`).join("")}</div>` : "");
+    if ($(".gal")) $(".gal").scrollTop = y;
+  }
   function boot() {
     document.body.className = "tv";
     $("#app").innerHTML = `<header id="top"></header><main id="main"></main><footer id="foot"></footer>`; $("#fx").innerHTML = "";
@@ -256,7 +281,7 @@ const TV = (() => {
     };
     Engine.lost = () => { $("#fx").innerHTML = `<div class="splash stay"><h1>Un autre écran TV a pris la main</h1><p>Recharge cette page pour la reprendre.</p></div>`; };
     document.addEventListener("change", (e) => { if (e.target.id === "filmin") addFilms(e.target.files); });
-    document.addEventListener("click", (e) => { if (e.target.closest("[data-tv=clear]")) clearFilms(); });
+    document.addEventListener("click", (e) => { const x = e.target.closest("[data-tv]"); if (!x) return; if (x.dataset.tv === "clear") clearFilms(); if (x.dataset.tv === "del") delFilm(x.dataset.k); if (x.dataset.tv === "web") webFilms(); });
   }
   return { boot, render };
 })();
