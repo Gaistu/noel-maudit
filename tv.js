@@ -272,7 +272,7 @@ const TV = (() => {
         <p>${hunt || (n ? n + (n > 1 ? " photos prêtes. " : " photo prête. ") + "Retire celles qui sont ratées avec la croix. Garde-en au moins 8." : "Aucune photo pour l'instant.")}</p>
         <div class="gal">${films.map((f) => `<figure><img src="${f.url}" alt=""><button data-tv="del" data-k="${esc(f.key)}" aria-label="Retirer ${esc(f.n)}">×</button><figcaption>${esc(f.n)}</figcaption></figure>`).join("")}</div>
         <footer><button class="tvlink" data-tv="web" ${busy ? "disabled" : ""}>Rechercher les photos manquantes</button><label class="tvlink" for="filmin">Ajouter mes propres photos</label><input id="filmin" type="file" accept="image/*" multiple>${n ? `<button class="tvlink" data-tv="clear">Tout retirer</button>` : ""}</footer></div>`
-      : `<button class="chip" data-tv="panel">${hunt || (n ? `Photos du Zoom : ${n} prêtes` : "Photos du Zoom : aucune")}<span>Voir</span></button>`;
+      : `<button class="chip" data-tv="panel">Photos du Zoom : ${busy ? "recherche…" : n ? n + " prêtes" : "aucune"}<span>Voir</span></button>`;
     if ($(".gal")) $(".gal").scrollTop = y;
   }
   /* neige et braises : écrans d'attente seulement */

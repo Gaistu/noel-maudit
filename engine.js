@@ -400,7 +400,7 @@ const Engine = (() => {
     voters,
     find: async () => null,                                // fourni par la TV : cherche un extrait
     mute: (u) => E.blind.mute(u),
-    start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st) put(cur); setInterval(tick, 120); },
+    start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st || cur.ph === "final" || !pids().length) put({ ph: "lobby", d: { x: 1 } });      /* jamais de reprise sur un ancien podium ou une partie vide */ setInterval(tick, 120); },
     films(list) { films = list; if (active) store.set("films", list.length); },
   };
   return api;
