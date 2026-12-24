@@ -169,6 +169,7 @@ const Engine = (() => {
       T: 32,
       secs(s) { return s.u ? this.T : 120; },                // morceau lancé à la main : on laisse le temps
       done: () => null,
+      turn() { const seen = String(DATA().btq || "").split(","), tour = here(cur).every((id) => seen.includes(id)) ? 1 : null; go("theme", 0, this.fresh({ s: null, tour, chef: this.chef() })); },
       begin() { go("theme", 0, { past: "", chef: this.chef() }); },
       // à qui de choisir ? tiré au sort parmi ceux qui n'ont pas encore choisi (retenu d'une séance à l'autre)
       chef(not) {
@@ -184,23 +185,23 @@ const Engine = (() => {
       },
       async load(th) {
         const run = cur.run, n = game("blind").rounds, cand = this.draw(SONGS(th), n + 4); go("load", 0, { th, s: null });
-        const ok = [], ko = [];
+        const ok = [], ko = [], item = (c) => { const [t, a, w] = c.split("|"); return { t, a, w: w || "", k: kindOf(c), n: ALLSONGS.indexOf(c), u: "", c: "" }; };
         for (const c of cand) {                              // un par un, pour ménager le service d'extraits
           if (ok.length >= n) break;
-          const [t, a] = c.split("|"); let r = null; try { r = await api.find(t, a); } catch (e) {}
+          const x = item(c); let r = null; try { r = await api.find(x.t, x.a, x.w); } catch (e) {}
           if (!cur || cur.run !== run || cur.ph !== "load") return;
-          r ? ok.push({ t, a, u: r.u, c: r.c || "" }) : ko.push({ t, a, u: "", c: "" });
-          if (!ok.length && ko.length >= 3) { for (const x of cand.slice(ko.length)) { const [t2, a2] = x.split("|"); ko.push({ t: t2, a: a2, u: "", c: "" }); } break; }     // service injoignable : mode manuel
+          r ? ok.push(Object.assign(x, { u: r.u, c: r.c || "" }, x.w ? { a: r.a || x.a } : {})) : ko.push(x);
+          if (!ok.length && ko.length >= 3) { ko.push(...cand.slice(ko.length).map(item)); break; }     // service injoignable : mode manuel
         }
-        const s = ok.concat(ko).slice(0, n), nums = s.map((x) => String(ALLSONGS.indexOf(x.t + "|" + x.a)));
+        const s = ok.concat(ko).slice(0, n), nums = s.map((x) => String(x.n));
         store.set("used/bt", String((DATA().used || {}).bt || "").split(",").filter((x) => x && !nums.includes(x)).concat(nums).join(","));
         go("listen", this.secs(s[0]), this.fresh({ s, j: 0, past: (cur.d.past ? cur.d.past + "," : "") + th }));
       },
       tick(st) {
         if (st.ph === "theme" && !players()[st.d.chef] && here(st).length) return go("theme", 0, { chef: this.chef() });
         if (st.ph !== "listen" || st.paused) return;
-        const out = (st.d.out || "").split(","), b = Object.entries(inputs(st.key)).filter(([id]) => players()[id] && !out.includes(id)).sort((a, z) => a[1].t - z[1].t)[0];
-        if (b) go("buzz", 0, { who: b[0], left: Math.max(1000, Math.round(st.ends - store.now())) });
+        if (inputs(st.key)[st.d.chef]) go("buzz", 0, { who: st.d.chef,                // seul celui qui a choisi le thème joue
+          left: Math.max(1000, Math.round(st.ends - store.now())) });
       },
       next(st) {
         if (st.ph === "theme") return over();
@@ -208,7 +209,7 @@ const Engine = (() => {
         if (st.ph === "listen") return go("reveal", 0, { who: null });
         if (st.ph === "buzz") return this.cmd(st, "judge", "0");
         cur = Object.assign({}, cur, { i: st.i + 1 });
-        st.d.j + 1 < st.d.s.length ? go("listen", this.secs(st.d.s[st.d.j + 1]), this.fresh({ j: st.d.j + 1 })) : go("theme", 0, this.fresh({ s: null, chef: this.chef() }));
+        st.d.j + 1 < st.d.s.length ? go("listen", this.secs(st.d.s[st.d.j + 1]), this.fresh({ j: st.d.j + 1 })) : this.turn();
       },
       cmd(st, type, arg, from) {
         if (type === "theme" && st.ph === "theme" && SONGS(arg) && (from === "mj" || from === st.d.chef)) {
@@ -218,10 +219,8 @@ const Engine = (() => {
         if (type === "autre" && from === "mj" && st.ph === "theme") return go("theme", 0, { chef: this.chef(st.d.chef) });
         if (type === "replay" && st.ph === "listen") return go("listen", this.T, { k: st.d.k + 1, re: (st.d.re || 0) + 1 });
         if (type !== "judge" || st.ph !== "buzz") return;
-        if (+arg) return go("reveal", 0, { part: +arg, won: award({ [st.d.who]: +arg === 2 ? 2 : 3 }) });
-        const out = (st.d.out ? st.d.out + "," : "") + st.d.who;
-        if (here(st).every((id) => out.split(",").includes(id))) return go("reveal", 0, { who: null, out });
-        go("listen", st.d.left / 1000, { out, who: null, k: st.d.k + 1 });
+        if (+arg) return go("reveal", 0, { won: award({ [st.d.who]: themePts(st.d.th) }) });
+        go("reveal", 0, { who: null });
       },
       mute(u) { if (cur && cur.g === "blind" && cur.d.s && cur.d.s[cur.d.j].u === u) { const s = cur.d.s.slice(); s[cur.d.j] = Object.assign({}, s[cur.d.j], { u: "" }); put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { s }) })); } },
     },

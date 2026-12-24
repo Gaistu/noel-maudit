@@ -6,8 +6,9 @@ const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e
 let decade = "";
 function themePick(past) {
   const bt = (a, v, n, c) => `<button class="btn ${c || (past.includes(v) ? "ghost" : "alt")}" data-a="${a}" data-v="${v}">${esc(n)}</button>`;
-  if (decade) return `<h2>${esc(MUSIC[decade].name)} : quel style ?</h2><div class="atts">${Object.keys(MUSIC[decade].styles).map((s) => bt("theme", decade + "-" + s, STYLES[s])).join("")}</div>${bt("theme", decade, "Un peu de tout")}<button class="link" data-a="decade" data-v="">Changer de décennie</button>`;
-  return `<div class="atts">${Object.keys(MUSIC).map((d) => bt("decade", d, MUSIC[d].name, "alt")).join("")}</div><h2>Hors décennie</h2><div class="atts">${Object.keys(EXTRA).map((k) => bt("theme", k, EXTRA[k].name)).join("")}</div>`;
+  if (decade) return `<h2>${esc(MUSIC[decade].name)}</h2>${bt("theme", decade, "Tous les styles : 3 points", "big")}<p>Ou plus facile, un seul style : 1 point par bonne réponse.</p><div class="atts">${Object.keys(MUSIC[decade].styles).map((s) => bt("theme", decade + "-" + s, STYLES[s])).join("")}</div><button class="link" data-a="decade" data-v="">Retour</button>`;
+  return `<h2>Une décennie : 3 points</h2><p>Ou 1 point si tu précises aussi le style.</p><div class="atts">${Object.keys(MUSIC).map((d) => bt("decade", d, MUSIC[d].name, "alt")).join("")}${bt("theme", "mix", EXTRA.mix.name)}</div>
+    <h2>Un style : 2 points</h2><p>Toutes les décennies sont mélangées.</p><div class="atts">${Object.keys(STYLES).map((s) => bt("theme", "s-" + s, STYLES[s])).join("")}${Object.keys(EXTRA).filter((k) => k !== "mix").map((k) => bt("theme", k, EXTRA[k].name)).join("")}</div>`;
 }
 
 const Player = (() => {
@@ -86,11 +87,12 @@ const Player = (() => {
       if (st.ph === "theme") {
         if (st.d.chef !== pid) return wait(esc(pname(st.d.chef)) + " choisit le thème", "Tu peux essayer de l'influencer.");
         const past = String(st.d.past || "").split(",");
-        return (decade ? "" : `<h2>À toi de choisir</h2>`) + themePick(past);
+        return themePick(past);
       }
       if (st.ph === "load") return wait(esc(themeName(st.d.th)), "Tends l'oreille, ça commence.");
-      if (st.ph === "listen") return (st.d.out || "").split(",").includes(pid) ? wait("Bloqué", "Tu pourras rejouer au prochain morceau.") : `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
-      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Donne le titre et l'artiste, à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé");
+      if (st.d.chef !== pid) return wait(st.d.won ? "Bien joué " + esc(pname(st.d.chef)) : esc(pname(st.d.chef)) + " joue sans aide", st.ph === "reveal" ? "Ton tour viendra." : "Tu as reconnu ? Garde-le pour toi !");
+      if (st.ph === "listen") return `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
+      if (st.ph === "buzz") return wait("À toi !", "Donne " + songWhat(st.d.s[st.d.j]) + ", à voix haute.");
       return got(st);
     },
     coul(st) {
@@ -206,12 +208,12 @@ const MJ = (() => {
     if (st.g === "dessin" && d.who && st.ph !== "scores") h += info("Le vrai sujet", esc(d.sub[d.who]));
     if (st.g === "bon" && d.deck) h += info("La réponse", (d.deck[st.i].u ? fmt(d.deck[st.i].a) : d.deck[st.i].a) + " " + esc(d.deck[st.i].u));
     if (st.g === "vf" && d.deck && st.ph !== "scores") h += info("La réponse", d.deck[st.i].v ? "Vrai" : "Faux") + `<p>${esc(d.deck[st.i].x)}</p>`;
-    if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); h += info("C'est à lui ou elle de choisir", esc(pname(d.chef))) + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2>` + themePick(past); }
+    if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); const seen = String(DATA().btq || "").split(","), rest = st.pl.filter((id) => players()[id] && !seen.includes(id) && id !== d.chef); h += (d.tour ? `<p class="ok1">Tout le monde est passé. Tu peux finir, ou repartir pour un tour.</p>` : "") + info("Au tour de", esc(pname(d.chef))) + (rest.length ? `<p>Il reste ensuite : ${rest.map((id) => esc(pname(id))).join(", ")}.</p>` : "<p>Dernier passage du tour.</p>") + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2>` + themePick(past); }
     if (st.g === "blind" && st.ph === "load") h += `<p>La TV cherche les extraits du thème « ${esc(themeName(d.th))} ». Quelques secondes…</p>`;
     if (st.g === "blind" && d.s && st.ph !== "scores") {
-      const s = d.s[d.j]; h += info(esc(themeName(d.th)) + ", morceau " + (d.j + 1) + " sur " + d.s.length, esc(s.t) + "<br>" + esc(s.a));
+      const s = d.s[d.j]; h += info(esc(themeName(d.th)) + ", morceau " + (d.j + 1) + " sur " + d.s.length, esc(s.w || s.a)) + `<p>${esc(s.w ? s.t + ", " + s.a : s.t)}. Il faut trouver ${songWhat(s)}.</p>`;
       if (!s.u && st.ph !== "reveal") h += `<p class="err">Extrait introuvable. Lance ce morceau toi-même :</p><a class="btn alt lien" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(s.a + " " + s.t)}">Le chercher sur YouTube</a>`;
-      if (st.ph === "buzz") h += `<p>${esc(pname(d.who))} a buzzé.</p>${b("judge", "3", "Titre et artiste : 3 points", "good")}${b("judge", "2", "Un seul des deux : 2 points", "good")}${b("judge", "0", "Raté", "bad")}`;
+      if (st.ph === "buzz") h += `<p>${esc(pname(d.who))} a buzzé.</p><div class="duo">${b("judge", "1", "Trouvé : " + themePts(d.th) + " pt" + (themePts(d.th) > 1 ? "s" : ""), "good")}${b("judge", "0", "Raté", "bad")}</div>`;
       if (st.ph === "listen" && s.u) h += b("replay", "", "Reprendre l'extrait au début", "alt");
     }
     if (st.g === "coul" && d.seq && st.ph !== "scores") h += info("La suite", d.seq.split("").map((c) => `<i class="mini c${c}">${PADS[c]}</i>`).join(""));

@@ -22,16 +22,21 @@ const TV = (() => {
     window[f] = (d) => end(ok, d); s.onerror = () => end(ko, new Error("réseau")); s.src = url + "&callback=" + f; document.head.appendChild(s);
   });
   const bare = (t) => t.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || t, near = (s) => norm(s).replace(/ /g, "");
-  function best(l, t, a) {                                   // bon artiste + bon titre, versions d'origine d'abord
+  /* w = film, série ou animé : une reprise du générique convient aussi si l'original est introuvable */
+  function best(l, t, a, w) {
     const ta = near(a), tt = near(bare(t));
-    return l.filter((x) => x.u && (near(x.a).includes(ta) || (near(x.a).length > 2 && ta.includes(near(x.a)))) && near(x.t).includes(tt))
-      .map((x) => Object.assign(x, { bad: (/karaok|tribute|cover|instrumental/i.test(x.t + x.a) ? 9 : 0) + (/live|remix|mix\b|acoustic|version|demo|edit/i.test(x.t) ? 2 : 0) + (near(bare(x.t)) === tt ? 0 : 1) })).filter((x) => x.bad < 9).sort((x, y) => x.bad - y.bad)[0] || null;
+    return l.map((x, i) => {
+      const xa = near(x.a), xt = near(x.t), art = xa && (xa.includes(ta) || (xa.length > 2 && ta.includes(xa))), tit = tt && xt.includes(tt), jap = !/[a-z]/i.test(x.t);
+      const good = art && tit ? 0 : w && tit ? 4 : w && art && jap && i < 3 ? 3 : 99;                 // titre écrit en japonais : on se fie à l'artiste
+      return Object.assign(x, { bad: good + (/karaok/i.test(x.t + x.a) || (!w && /tribute|cover|instrumental/i.test(x.t + x.a)) ? 99 : 0) + (/live|remix|mix\b|acoustic|version|demo|edit|cover|tribute/i.test(x.t) ? 2 : 0) + (near(bare(x.t)) === tt ? 0 : 1) + i / 100 });
+    }).filter((x) => x.u && x.bad < 20).sort((x, y) => x.bad - y.bad)[0] || null;
   }
-  Engine.find = async (t, a) => {
-    const term = encodeURIComponent(bare(t) + " " + a); let r = null;
-    try { const d = await jsonp("https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + term); r = best(d.results.map((x) => ({ t: x.trackName || "", a: x.artistName || "", u: x.previewUrl, c: (x.artworkUrl100 || "").replace("100x100", "600x600") })), t, a); } catch (e) {}
-    if (!r) try { const d = await jsonp("https://api.deezer.com/search?output=jsonp&limit=15&q=" + term); r = best(d.data.map((x) => ({ t: x.title, a: x.artist.name, u: x.preview, c: x.album.cover_big })), t, a); } catch (e) {}
-    return r;
+  const itunes = async (q) => (await jsonp("https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + encodeURIComponent(q))).results.map((x) => ({ t: x.trackName || "", a: x.artistName || "", u: x.previewUrl, c: (x.artworkUrl100 || "").replace("100x100", "600x600") }));
+  const deezer = async (q) => (await jsonp("https://api.deezer.com/search?output=jsonp&limit=15&q=" + encodeURIComponent(q))).data.map((x) => ({ t: x.title, a: x.artist.name, u: x.preview, c: x.album.cover_big }));
+  Engine.find = async (t, a, w) => {
+    const q = bare(t) + " " + a;
+    for (const [f, k] of [[itunes, q], [deezer, q]].concat(w ? [[deezer, bare(t) + " " + w]] : [])) try { const r = best(await f(k), t, a, w); if (r) return r; } catch (e) {}
+    return null;
   };
   function music(st) {                                       // appelé en continu : fait suivre le son à la partie
     const s = st.g === "blind" && st.d.s && ["listen", "buzz", "reveal"].includes(st.ph) ? st.d.s[st.d.j] : null, k = s && s.u ? st.run + st.i + "_" + (st.d.re || 0) : "";
@@ -138,12 +143,12 @@ const TV = (() => {
     },
     blind(st) {
       const s = st.d.s && st.d.s[st.d.j], past = String(st.d.past || "").split(",");
-      if (st.ph === "theme") return `<div class="ask"><div class="chef">${pface(st.d.chef)}<p class="q">${esc(pname(st.d.chef))}, choisis ton thème</p></div><div class="tgrid">${Object.keys(MUSIC).map((d, i) => `<div style="--i:${i}"><b>${esc(MUSIC[d].name)}</b>${Object.keys(MUSIC[d].styles).map((k) => `<span class="${past.includes(d + "-" + k) ? "done" : ""}">${esc(STYLES[k])}</span>`).join("")}</div>`).join("")}<div style="--i:7"><b>Et aussi</b>${Object.keys(EXTRA).map((k) => `<span class="${past.includes(k) ? "done" : ""}">${esc(EXTRA[k].name)}</span>`).join("")}</div></div></div>`;
-      if (st.ph === "load") return `<div class="ask"><p class="lead">Le choix de ${esc(pname(st.d.chef))}</p><h1>${esc(themeName(st.d.th))}</h1><p class="lead">Le Krampus fouille dans ses disques…</p></div>`;
+      if (st.ph === "theme") return `<div class="ask"><div class="chef">${pface(st.d.chef)}<p class="q">${esc(pname(st.d.chef))}, choisis ton thème</p></div><div class="tgrid">${[["3 points", "Une décennie, tous les styles", Object.keys(MUSIC).concat("mix")], ["2 points", "Un style, toutes décennies", Object.keys(STYLES).map((s) => "s-" + s).concat(Object.keys(EXTRA).filter((k) => k !== "mix"))]].map(([p, l, ids], i) => `<div style="--i:${i}"><b>${p}<small>${l}</small></b><p>${ids.map((id) => `<span class="${past.includes(id) ? "done" : ""}">${esc(themeName(id))}</span>`).join("")}</p></div>`).join("")}<div style="--i:2"><b>1 point<small>Une décennie et un style</small></b><p><span>Rap années 90</span><span>Rock années 80</span><span>…</span></p></div></div></div>`;
+      if (st.ph === "load") return `<div class="ask"><p class="lead">Le choix de ${esc(pname(st.d.chef))}</p><h1>${esc(themeName(st.d.th))}</h1><p class="q">${themePts(st.d.th)} point${themePts(st.d.th) > 1 ? "s" : ""} par bonne réponse</p><p class="lead">Le Krampus fouille dans ses disques…</p></div>`;
       const bars = `<div class="eq ${st.ph}">${Array.from({ length: 24 }, (_, i) => `<i style="--d:${(i * 37) % 11}"></i>`).join("")}</div>`;
-      if (st.ph === "listen") return `<div class="ask"><p class="lead">${esc(themeName(st.d.th))}, le choix de ${esc(pname(st.d.chef))}</p>${bars}<p class="q">Titre ? Artiste ?</p></div>`;
+      if (st.ph === "listen") return `<div class="ask"><p class="lead">${esc(themeName(st.d.th))}, le choix de ${esc(pname(st.d.chef))}</p>${bars}<p class="q">${esc(pname(st.d.chef))} : ${esc(songAsk(s).toLowerCase())}</p><p class="lead">Les autres, silence.</p></div>`;
       if (st.ph === "buzz") return `<div class="ask"><div class="big-face hot">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}, ta réponse ?</p></div>`;
-      return `<div class="disc">${s.c ? `<img src="${esc(s.c)}" alt="">` : `<div class="vinyl"></div>`}<div><h1>${esc(s.t)}</h1><p class="q">${esc(s.a)}</p><p class="lead">${st.d.won ? `${esc(pname(st.d.who))} a trouvé ${st.d.part === 2 ? "la moitié" : "le titre et l'artiste"}.` : "Personne n'a trouvé."}</p>${s.u ? `<p class="src">Extrait : ${/dzcdn|deezer/.test(s.u) ? "Deezer" : "iTunes"}</p>` : ""}</div></div>`;
+      return `<div class="disc">${s.c ? `<img src="${esc(s.c)}" alt="">` : `<div class="vinyl"></div>`}<div><h1>${esc(s.w || s.a)}</h1><p class="q">${esc(s.w ? s.t + ", " + s.a : s.t)}</p><p class="lead">${st.d.won ? `${esc(pname(st.d.who))} a trouvé.` : `${esc(pname(st.d.chef))} n'a pas trouvé.`}</p>${s.u ? `<p class="src">Extrait : ${/dzcdn|deezer/.test(s.u) ? "Deezer" : "iTunes"}</p>` : ""}</div></div>`;
     },
     coul(st) {
       const n = st.d.seq.length, on = alive(st).length, names = (s) => String(s || "").split(",").filter((id) => players()[id]).map((id) => esc(pname(id)));
@@ -201,7 +206,7 @@ const TV = (() => {
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
     const dead = st.g === "coul" && !["intro", "scores"].includes(st.ph) ? pids().filter((id) => !alive(st).includes(id) && !String(st.d.fin || "").split(",").includes(id)) : [];
     const ask = ASK.includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
-    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = ["zoom", "blind"].includes(st.g) && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
+    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "blind" ? ["listen", "buzz"].includes(st.ph) && id !== st.d.chef : st.g === "zoom" && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
       return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out || dead.includes(id) ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
     if (fresh) fit();
     const fx = DATA().fx;
