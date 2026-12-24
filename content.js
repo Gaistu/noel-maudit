@@ -42,6 +42,9 @@ const GAMES = [
   { id: "coul", icon: "i10", name: "Les Couleurs maudites", time: "5 min", rounds: 2, start: 3, max: 14,
     rules: ["La TV allume une suite de couleurs. Ne note rien.", "Retape la même suite, dans l'ordre, sur ton téléphone.", "À chaque tour, une couleur s'ajoute. Une seule erreur et tu es éliminé."],
     score: "Chaque suite réussie : 1 point. Dernier survivant : 3 points de plus. Tout le monde revient pour la deuxième manche." },
+  { id: "pile", icon: "i12", name: "Pile à l'heure", time: "3 min", rounds: 5,
+    rules: ["La TV annonce un temps à viser, par exemple 8 secondes.", "Après 3, 2, 1, le chrono démarre sur ton téléphone. Il se cache au bout de 2 secondes.", "Compte dans ta tête et appuie sur STOP pile au bon moment."],
+    score: "Les trois plus proches : 3, 2 et 1 points. À moins d'un dixième de seconde : 2 points de plus." },
   { id: "mime", icon: "i7", name: "Mime express", time: "10 min", rounds: 1, act: 60,
     rules: ["Chacun son tour devant la TV.", "Le mot apparaît sur ton téléphone : mime-le, sans un son.", "Les autres crient leurs réponses. Enchaîne le plus de mots possible en 60 secondes."],
     score: "Celui qui trouve : 2 points. Celui qui mime : 1 point par mot trouvé." },
@@ -196,6 +199,9 @@ const CONTENT = {
     { q: "Le secrétariat du Père Noël de La Poste répond vraiment aux lettres des enfants.", v: 1, x: "Il existe depuis 1962." },
     { q: "Une dinde est incapable de voler, même à l'état sauvage.", v: 0, x: "Les dindes sauvages volent, sur de courtes distances." },
   ],
+
+  // Pile à l'heure : temps à viser, en secondes (la première manche est toujours à 8 secondes)
+  pile: [5, 12, 7, 10, 15, 6.5, 9, 4, 11, 13.5],
 
   // Mime express
   mime: ["Ouvrir un cadeau nul", "Un zombie", "Décorer le sapin", "Se faire électrocuter par la guirlande", "Le Père Noël dans la cheminée", "Une huître", "Un vampire", "Manger trop de bûche", "Un pingouin", "Farcir une dinde",

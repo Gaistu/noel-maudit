@@ -26,9 +26,15 @@ const Player = (() => {
       ${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="join">Entrer dans le chalet</button><button class="link" data-a="home">Retour</button>`;
   }
   /* ----- défis du Krampus : tout se mesure sur le téléphone, le réseau ne compte pas ----- */
-  let K = {}, C = {};                                     // C : suite tapée aux Couleurs maudites
+  let K = {}, C = {}, X = {};                                     // C : suite tapée aux Couleurs maudites
   const kr = (v, msg) => { const st = DATA().st; if (K.sent || !st || st.key !== K.key || st.ph !== "kplay") return; K.sent = true; K.msg = msg; send(st, v); };
   const sec = (ms) => (ms / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
+  /* Pile à l'heure : 3, 2, 1, puis chrono visible 2 secondes, puis caché */
+  setInterval(() => {
+    const st = DATA().st, b = $("#kpad"); if (!st || st.ph !== "stop" || st.paused || X.key !== st.key || !b) return;
+    if (!X.go) { const e = store.now() - st.d.t0 - 3000; if (e < 0) { const v = String(Math.max(1, Math.ceil(-e / 1000))); if (b.textContent !== v) { b.textContent = v; vib(20); } return; } X.go = performance.now() - e; b.className = "kpad go"; vib(60); }
+    const t = (performance.now() - X.go) / 1000, v = t < 2 ? t.toFixed(1).replace(".", ",") : "STOP"; if (b.textContent !== v) b.textContent = v;
+  }, 30);
   setInterval(() => {
     const st = DATA().st; if (!st || st.ph !== "kplay" || st.paused || K.key !== st.key || K.sent) return;
     const now = store.now();
@@ -108,6 +114,12 @@ const Player = (() => {
       const m = mine(st); if (m) return m.v === st.d.seq ? wait("Suite réussie", "On attend les autres.") : wait("Raté", "Ce n'était pas la bonne couleur.");
       return `<p class="cen" id="cprog">0 sur ${st.d.seq.length}</p><div class="pads">${PADS.map((p, i) => `<button class="c${i}" data-t="pad" data-v="${i}" aria-label="${["rouge", "vert", "bleu", "or"][i]}">${p}</button>`).join("")}</div>`;
     },
+    pile(st) {
+      if (st.ph !== "stop") return got(st);
+      if (mine(st)) return wait("C'est noté", "Les temps s'affichent à la TV quand tout le monde a appuyé.");
+      if (X.key !== st.key) X = { key: st.key, go: 0 };
+      return `<p class="subj">Arrête-toi à ${String(st.d.deck[st.i]).replace(".", ",")} secondes</p><button id="kpad" class="kpad" data-t="pile">Prêt</button>`;
+    },
     vf(st) {
       if (st.ph !== "vote") { const n = (st.d.serie || {})[pid] || 0; return got(st) + (n >= 2 ? `<p class="cen">${n} bonnes réponses d'affilée</p>` : ""); }
       const m = mine(st), k = (v, t) => `<button data-a="pick" data-v="${v}" class="${v === "1" ? "vrai" : "faux"} ${m ? (m.v === v ? "on" : "off") : ""}">${t}</button>`;
@@ -177,6 +189,10 @@ const Player = (() => {
   /* touches rapides : au contact du doigt, sans attendre le clic */
   document.addEventListener("pointerdown", (e) => {
     const el = e.target.closest("[data-t]"), st = DATA().st;
+    if (el && el.dataset.t === "pile") {
+      e.preventDefault(); if (!st || st.ph !== "stop" || st.paused || X.key !== st.key || !X.go || mine(st)) return;
+      vib(80); send(st, Math.round(performance.now() - X.go)); render(); return;
+    }
     if (el && el.dataset.t === "pad") {
       e.preventDefault(); if (!st || st.ph !== "repeat" || st.paused || C.key !== st.key || mine(st)) return;
       C.s += el.dataset.v; vib(15); el.classList.add("lit"); setTimeout(() => el.classList.remove("lit"), 160); const p = $("#cprog"); if (p) p.textContent = C.s.length + " sur " + st.d.seq.length;
@@ -198,7 +214,7 @@ const MJ = (() => {
   let ok = mem.get("mj") === "1", tab = "jeu", err = "", sure = "", sureT = null;
   const b = (a, v, t, c) => `<button class="btn ${c || ""}" data-a="${a}" data-v="${esc(v || "")}">${t}</button>`;
   const conf = (a, v, t, c) => b(sure === a + v ? a : "sure", sure === a + v ? v : a + v, sure === a + v ? "Appuie encore pour confirmer" : t, c || "ghost");
-  const LABEL = { intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
+  const LABEL = { intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", stop: "Voir les temps", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
   const info = (t, s) => `<div class="info"><small>${t}</small><b>${s}</b></div>`;
   const judge = () => `<div class="duo">${b("judge", "1", "Bonne réponse", "good")}${b("judge", "0", "Raté", "bad")}</div>`;
   function control(st) {
@@ -207,6 +223,7 @@ const MJ = (() => {
     if (st.g === "faux" && d.deck) h += info("La vérité", esc(d.deck[st.i].a));
     if (st.g === "dessin" && d.who && st.ph !== "scores") h += info("Le vrai sujet", esc(d.sub[d.who]));
     if (st.g === "bon" && d.deck) h += info("La réponse", (d.deck[st.i].u ? fmt(d.deck[st.i].a) : d.deck[st.i].a) + " " + esc(d.deck[st.i].u));
+    if (st.g === "pile" && d.deck && st.ph !== "scores" && st.i < d.deck.length) h += info("Temps à viser", String(d.deck[st.i]).replace(".", ",") + " secondes");
     if (st.g === "vf" && d.deck && st.ph !== "scores") h += info("La réponse", d.deck[st.i].v ? "Vrai" : "Faux") + `<p>${esc(d.deck[st.i].x)}</p>`;
     if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); const seen = String(DATA().btq || "").split(","), rest = st.pl.filter((id) => players()[id] && !seen.includes(id) && id !== d.chef); h += (d.tour ? `<p class="ok1">Tout le monde est passé. Tu peux finir, ou repartir pour un tour.</p>` : "") + info("Au tour de", esc(pname(d.chef))) + (rest.length ? `<p>Il reste ensuite : ${rest.map((id) => esc(pname(id))).join(", ")}.</p>` : "<p>Dernier passage du tour.</p>") + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2>` + themePick(past); }
     if (st.g === "blind" && st.ph === "load") h += `<p>La TV cherche les extraits du thème « ${esc(themeName(d.th))} ». Quelques secondes…</p>`;

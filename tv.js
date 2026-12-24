@@ -179,6 +179,11 @@ const TV = (() => {
       }
       return `<div class="simon ${st.ph}"><div class="pads" id="pads">${PADS.map((p, i) => `<i class="c${i}">${p}</i>`).join("")}</div><div><p class="num">${n} <small>couleurs</small></p><p class="q">${st.ph === "show" ? "Regarde bien…" : "À vous !"}</p><p class="lead">${on} joueur${on > 1 ? "s" : ""} encore en vie</p></div></div>`;
     },
+    pile(st) {
+      const s = st.d.deck[st.i], fr = (n, k) => n.toLocaleString("fr-FR", { minimumFractionDigits: k, maximumFractionDigits: k });
+      if (st.ph === "stop") return `<div class="ask"><p class="lead">Arrête-toi pile à</p><p class="num">${fr(s, s % 1 ? 1 : 0)} <small>secondes</small></p><p class="q" id="pclk"></p></div>`;
+      return `<div class="ask"><p class="lead">Il fallait viser</p><p class="num">${fr(s, s % 1 ? 1 : 0)} <small>secondes</small></p>${(st.d.list || []).length ? `<div class="order est">${st.d.list.map((x, i) => `<div style="--i:${i}">${pface(x.id)}<b>${esc(pname(x.id))}</b><span>${fr(x.v / 1000, 2)} s</span>${gain(st.d.won, x.id)}</div>`).join("")}</div>` : `<p class="q">Personne n'a appuyé.</p>`}</div>`;
+    },
     vf(st) {
       const c = st.d.deck[st.i];
       if (st.ph === "vote") return `<div class="ask"><p class="q">${esc(c.q)}</p><p class="lead">Vrai ou faux ?</p></div>`;
@@ -241,11 +246,13 @@ const TV = (() => {
   let prev = "";
   function sound(st) {
     const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    ({ stop: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
     music(st);
+    const pk = $("#pclk");
+    if (pk && st.ph === "stop" && !st.paused) { const e = store.now() - st.d.t0 - 3000, v = e < 0 ? String(Math.max(1, Math.ceil(-e / 1000))) : "Comptez dans votre tête…"; if (pk.textContent !== v) { pk.textContent = v; e < 0 ? S.tick() : S.go(); } }
     const pd = $("#pads");
     if (pd && st.ph === "show" && !st.paused) {          // allume les couleurs une par une
       const s = padStep(st.d.seq.length), e = store.now() - st.d.t0 - 900, i = Math.floor(e / s), lit = e >= 0 && i < st.d.seq.length && e % s < s * 0.68 ? i : -1;

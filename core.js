@@ -24,7 +24,7 @@ const face = (perId) => { const p = persona(perId); return !p ? `<span class="em
 const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
 const game = (id) => GAMES.find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
 const attack = (st) => ATTACKS.find((a) => a.id === (st.d || {}).a);
-const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat"];      // phases où l'on attend les téléphones
+const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop"];      // phases où l'on attend les téléphones
 const inputs = (key) => (DATA().in || {})[key] || {};
 
 /* points : pts/{clé}/{joueur} = nombre */

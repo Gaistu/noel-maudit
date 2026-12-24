@@ -244,6 +244,20 @@ const Engine = (() => {
         else this.show(Object.assign({}, cur.d, { seq: st.d.seq + Math.floor(Math.random() * 4) }));
       },
     },
+    /* ---------- Pile à l'heure (temps mesuré par chaque téléphone, le réseau ne compte pas) ---------- */
+    pile: {
+      grace: 1800,
+      begin() { this.start({ deck: [8].concat(pick("pile", CONTENT.pile, game("pile").rounds - 1)) }); },
+      start(d) { const s = (d.deck || cur.d.deck)[cur.i]; go("stop", 3 + s + 6, Object.assign(d, { t0: Math.round(store.now()), nc: 1, list: null, won: null })); },
+      next(st) {
+        if (st.ph === "stop") {
+          const goal = st.d.deck[st.i] * 1000, m = {};
+          const l = here(st).filter((id) => typeof val(st, id) === "number").map((id) => ({ id, v: val(st, id), e: Math.abs(val(st, id) - goal) })).sort((a, b) => a.e - b.e), steps = [...new Set(l.map((x) => x.e))];
+          for (const x of l) m[x.id] = Math.max(0, 3 - steps.indexOf(x.e)) + (x.e < 100 ? 2 : 0);
+          go("reveal", 0, { nc: null, list: l.map((x) => ({ id: x.id, v: x.v })), won: award(m) });
+        } else nextRound(() => this.start({}));
+      },
+    },
     /* ---------- Vrai ou faux ---------- */
     vf: {
       begin() { go("vote", game("vf").secs, { deck: pick("vf", CONTENT.vf, game("vf").rounds), serie: null }); },
@@ -390,7 +404,7 @@ const Engine = (() => {
     if (!G || st.paused || ["intro", "scores"].includes(st.ph)) return;
     if (G.tick) G.tick(st);
     if (cur !== st) return;
-    if (st.ends && store.now() > st.ends + (G.grace && st.ph === "kplay" ? G.grace : 700)) return G.next(st);          // 0,7 s de marge pour les dernières réponses
+    if (st.ends && store.now() > st.ends + (G.grace && ["kplay", "stop"].includes(st.ph) ? G.grace : 700)) return G.next(st);          // 0,7 s de marge pour les dernières réponses
     const auto = G.done ? G.done(st) : null, ask = ASK.includes(st.ph);
     if (auto || (auto === null && ask && voters(st).length && voters(st).every((id) => inputs(st.key)[id]))) G.next(st);
   }
