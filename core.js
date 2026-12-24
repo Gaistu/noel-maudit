@@ -24,6 +24,13 @@ const face = (perId) => { const p = persona(perId); return !p ? `<span class="em
 const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
 const game = (id) => GAMES.find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
 const attack = (st) => ATTACKS.find((a) => a.id === (st.d || {}).a);
+/* mini classement des défis du Krampus, séparé du score : mini/{défi}/{joueur} */
+function miniRank() {
+  const t = {}; for (const id of pids()) t[id] = 0;
+  for (const m of Object.values(DATA().mini || {})) for (const id in m) if (id in t) t[id] += m[id];
+  const l = Object.keys(t).map((id) => ({ id, n: t[id] })).sort((a, b) => b.n - a.n);
+  l.forEach((r, i) => { r.pos = i && l[i - 1].n === r.n ? l[i - 1].pos : i + 1; }); return l;
+}
 /* « Chut, il dort » : le Krampus dort-il à l'instant e (ms) ? renvoie [dort, depuis combien de temps] */
 const napping = (plan, e) => { let t = 0, s = true; for (const x of String(plan).split(",").map(Number)) { if (e < t + x) return [s, e - t]; t += x; s = !s; } return [true, 9999]; };
 const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop"];      // phases où l'on attend les téléphones

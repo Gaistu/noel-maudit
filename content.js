@@ -54,8 +54,8 @@ const GAMES = [
 ];
 
 /* ---------- LE KRAMPUS : défis éclair entre les épreuves ----------
-   lancés par le maître du jeu quand il veut · last / second = points perdus par le dernier et l'avant-dernier */
-const KRAMPUS = { last: 2, second: 1 };
+   lancés par le maître du jeu quand il veut · aucun effet sur le score : ils ont leur propre mini classement · win = points du 1er, du 2e et du 3e */
+const KRAMPUS = { win: [3, 2, 1] };
 const ATTACKS = [
   { id: "reflexe", name: "Le Réflexe", rule: "Ton téléphone est rouge. Dès qu'il devient vert, tape ! Trop tôt, et tu es perdu.", secs: 6 },
   { id: "martele", name: "Le Martelage", rule: "Tape le plus de fois possible sur ton téléphone en 8 secondes.", secs: 8 },
@@ -63,14 +63,14 @@ const ATTACKS = [
     pairs: [["🎅", "🤶"], ["🎄", "🌲"], ["🦌", "🐂"], ["🎃", "🍊"], ["🧟‍♂️", "🧟‍♀️"], ["🌕", "🌝"], ["⛄", "☃️"], ["🔔", "🛎️"], ["🐺", "🦊"], ["💀", "👻"]] },
   { id: "compte", name: "La Hotte", rule: "Compte les cadeaux volés qui passent à la TV. Ils disparaissent au bout de 5 secondes.", secs: 22 },
   { id: "chrono", name: "Les Dix Secondes", rule: "Appuie sur Départ, compte dans ta tête, puis arrête-toi à exactement 10 secondes.", secs: 24 },
-  { id: "pet", name: "Qui a pété ?", rule: "Ça sent bizarre ici. Vote pour le coupable. Le plus accusé perd 2 points, le deuxième 1 point.", secs: 20 },
+  { id: "pet", name: "Qui a pété ?", rule: "Ça sent bizarre ici. Vote pour le coupable. Ceux qui accusent comme la majorité gagnent.", secs: 20 },
   { id: "dinde", name: "La Dinde en fuite", rule: "Une dinde s'échappe sur ton téléphone. Attrape-la 10 fois, le plus vite possible.", secs: 25 },
   { id: "dort", name: "Chut, il dort", rule: "Garde le doigt appuyé pour voler ses cadeaux. Dès que le Krampus ouvre un œil, lâche tout !", secs: 24 },
   { id: "dit", name: "Krampus a dit", rule: "Tape seulement si c'est le Krampus qui le dit. Si c'est quelqu'un d'autre, ne touche à rien !", secs: 17 },
-  { id: "ordre", name: "Les Ordres idiots", rule: "Posez vos téléphones et regardez la TV. Le Krampus donne un ordre, et le dernier à obéir perd.", secs: 0 },
+  { id: "ordre", name: "Les Ordres idiots", rule: "Posez vos téléphones et regardez la TV. Le Krampus donne un ordre, et les plus rapides à obéir gagnent.", secs: 0 },
 ];
 
-/* Les Ordres idiots : le dernier à le faire perd, c'est le maître du jeu qui juge */
+/* Les Ordres idiots : les plus rapides gagnent, c'est le maître du jeu qui juge */
 const ORDERS = ["Fais des bois de renne avec tes mains", "Touche quelque chose de rouge", "Imite une dinde, avec le bruit", "Tire la langue comme le Krampus", "Tiens-toi debout sur un pied", "Fais un cœur avec ton voisin",
   "Crie « Joyeux Noël »", "Mets une serviette sur ta tête", "Imite un bébé qui pleure", "Touche le sol avec une main", "Fais semblant de dormir", "Applaudis au-dessus de ta tête", "Fais la pire grimace possible", "Montre quelqu'un du doigt en criant « C'est lui ! »",
   "Fais le fantôme, avec le bruit", "Tope dans la main de deux personnes"];

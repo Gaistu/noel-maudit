@@ -149,3 +149,5 @@ mark{background:none;color:var(--gold)}
 .jauge{height:30px;background:var(--panel);border:2px solid var(--line);border-radius:4px;overflow:hidden}.jauge i{display:block;height:100%;width:0;background:var(--gold)}
 .dodo{height:calc(30*var(--u));width:calc(30*var(--u));object-fit:cover;object-position:50% 22%;border-radius:50%;border:calc(.5*var(--u)) solid var(--line);filter:brightness(.28) saturate(.3) blur(1px)}.dodo.woke{filter:none;border-color:#ff4560;animation:hot .25s 4 alternate}.ordre{color:var(--gold);font-size:calc(7*var(--u))}
 .kpad,.pen button,.buzzer,.phone .pads button{-webkit-touch-callout:none}
+.krmini{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:calc(1*var(--u)) calc(1.6*var(--u));display:grid;gap:calc(.6*var(--u))}.krmini h2{font-size:calc(2*var(--u));color:var(--mut)}.krmini p{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em 1.4em;font-size:calc(1.6*var(--u))}.krmini b{color:var(--gold)}.rest.kro{color:var(--gold)}
+.krrev .krmini{width:100%}.krrev .krmini p{font-size:calc(1.8*var(--u))}

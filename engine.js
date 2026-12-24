@@ -323,8 +323,9 @@ const Engine = (() => {
       if (id === "dit") return shuffle([1, 1, 1, 1, 0, 0, 0, 0, Math.random() < 0.5 ? 1 : 0]).join("");
       return null;
     },
+    end(res, m) { if (Object.keys(m).length) store.set("mini/" + cur.run, m); go("reveal", 0, { nc: null, res, mini: m }); },
     cmd(st, type, arg) {
-      if (type !== "perdant" || st.ph !== "kplay" || st.d.a !== "ordre" || !players()[arg]) return;
+      if (type !== "rapide" || st.ph !== "kplay" || st.d.a !== "ordre" || !players()[arg]) return;
       if (!st.d.l1) return put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { l1: arg }) }));
       if (arg !== st.d.l1) { cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { l2: arg }) }); this.next(cur); }
     },
@@ -340,20 +341,16 @@ const Engine = (() => {
         const t0 = Math.round(store.now()), wait = 3000 + Math.round(Math.random() * 5000), pair = a.pairs ? shuffle(a.pairs)[0] : null;
         go("kplay", a.secs + (a.id === "reflexe" ? wait / 1000 : 0), { t0, wait, pair: pair ? shuffle(pair) : null, n: 13 + Math.floor(Math.random() * 15), nc: ["reflexe", "chrono", "dit"].includes(a.id) ? 1 : null, plan: this.plan(a.id), o: a.id === "ordre" ? pick("ordre", ORDERS, 1)[0] : null, l1: null, l2: null });
       } else if (st.ph === "kplay" && a.id === "ordre") {
-        const m = {}; if (st.d.l1) m[st.d.l1] = -KRAMPUS.last; if (st.d.l2) m[st.d.l2] = -KRAMPUS.second;
-        go("reveal", 0, { nc: null, res: here(st).filter((id) => !m[id]).concat(st.d.l2 || [], st.d.l1 || []).map((id) => ({ id, raw: 0 })), won: award(m) });
+        const m = {}; if (st.d.l1) m[st.d.l1] = KRAMPUS.win[0]; if (st.d.l2) m[st.d.l2] = KRAMPUS.win[1];
+        this.end([].concat(st.d.l1 || [], st.d.l2 || [], here(st).filter((id) => !m[id])).map((id) => ({ id, raw: 0 })), m);
       } else if (st.ph === "kplay" && a.id === "pet") {
-        const c = tally(st), l = here(st).map((id) => ({ id, raw: c[id] || 0 })).sort((x, y) => x.raw - y.raw), lv = [...new Set(l.map((x) => x.raw))].filter(Boolean).sort((x, y) => y - x), m = {};
-        for (const x of l) if (x.raw && x.raw === lv[0]) m[x.id] = -KRAMPUS.last; else if (x.raw && x.raw === lv[1]) m[x.id] = -KRAMPUS.second;
-        go("reveal", 0, { nc: null, res: l, won: award(m) });
+        const c = tally(st), l = here(st).map((id) => ({ id, raw: c[id] || 0 })).sort((x, y) => y.raw - x.raw), top = l.length ? l[0].raw : 0, m = {};
+        for (const id of here(st)) { const v = val(st, id); if (top > 1 && v != null && c[v] === top) m[id] = KRAMPUS.win[1]; }        // accuser comme la majorité
+        this.end(l, m);
       } else if (st.ph === "kplay") {
         const l = here(st).map((id) => { const v = val(st, id); return { id, v: v == null ? 1e9 : a.id === "compte" ? Math.abs(v - st.d.n) : v, raw: v == null ? null : v, t: (inputs(st.key)[id] || {}).t || 0 }; }).sort((x, y) => x.v - y.v || x.t - y.t);
-        const m = {}, out = l.filter((x) => x.v >= 1e9), n = l.length;
-        if (out.length < n) {
-          if (out.length) out.forEach((x) => (m[x.id] = -KRAMPUS.last)); else if (n > 1) m[l[n - 1].id] = -KRAMPUS.last;
-          if (out.length < 2 && n > 3) m[l[n - 2].id] = -KRAMPUS.second;
-        }
-        go("reveal", 0, { nc: null, res: l.map((x) => ({ id: x.id, raw: x.raw })), won: award(m) });
+        const m = {}; l.slice(0, 3).forEach((x, i) => { if (x.v < 1e9 && !(a.id === "reflexe" && x.v >= 9999)) m[x.id] = KRAMPUS.win[i]; });
+        this.end(l.map((x) => ({ id: x.id, raw: x.raw })), m);
       } else put({ ph: "lobby", d: { x: 1 } });
     },
   };
@@ -406,7 +403,7 @@ const Engine = (() => {
       case "final": return put({ ph: "final", d: { x: 1 } });
       case "lobby": return put({ ph: "lobby", d: { x: 1 } });
       case "say": return store.set("fx", { id: c.id, type: "say", text: String(c.arg).slice(0, 140) });
-      case "reset": for (const k of ["pts", "used", "played", "in", "fx", "btq"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
+      case "reset": for (const k of ["pts", "used", "played", "in", "fx", "btq", "mini"]) store.set(k, null); return put({ ph: "lobby", d: { x: 1 } });
     }
     if (G && G.cmd) G.cmd(st, c.type, c.arg, c.from);
   }

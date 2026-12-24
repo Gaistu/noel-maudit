@@ -105,25 +105,26 @@ const TV = (() => {
     final() {
       const r = ranking(), top = r.filter((x) => x.pos <= 3).slice(0, 3), ord = [top[1], top[0], top[2]].filter(Boolean), win = r.filter((x) => x.pos === 1);
       return `<div class="final"><h1>${win.length > 1 ? "Égalité au sommet" : win.length ? esc(pname(win[0].id)) + " survit à Noël" : "Fin"}</h1><div class="podium">${ord.map((x) => `<div class="p${x.pos}">${pface(x.id)}<b>${esc(pname(x.id))}</b><strong>${x.n}</strong></div>`).join("")}</div>
-        <p class="rest">${r.slice(3).map((x) => `${x.pos}. ${esc(pname(x.id))}, ${x.n}`).join("&emsp;")}</p></div>`;
+        <p class="rest">${r.slice(3).map((x) => `${x.pos}. ${esc(pname(x.id))}, ${x.n}`).join("&emsp;")}</p>${miniRank().some((x) => x.n > 0) ? `<p class="rest kro">Dompteur de Krampus : ${miniRank().filter((x) => x.pos === 1).map((x) => esc(pname(x.id))).join(" et ")}</p>` : ""}</div>`;
     },
     tirage(st) {
       const id = st.d.ids[st.d.k], done = st.d.ids.slice(0, st.d.k);
       return `<div class="tirage"><div class="t-card"><img id="tcard" src="p-${st.d.cards[st.d.k]}.webp" alt="" style="visibility:hidden"></div><div><p class="lead">Le sort désigne</p><h1>${esc(pname(id))}</h1><p class="q" id="tname"></p><div class="t-done">${done.map((x, i) => `<img src="p-${st.d.cards[i]}.webp" alt="">`).join("")}</div></div></div>`;
     },
     cast() { return `<div class="ask"><h1>La distribution</h1><div class="castrow">${pids().filter((id) => persona(players()[id].persona)).map((id, i) => `<div style="--i:${i}"><img src="p-${players()[id].persona}.webp" alt=""><b>${esc(pname(id))}</b></div>`).join("")}</div></div>`; },
-    kintro(st) { const a = attack(st); return `<div class="lobby kr"><div class="l-art"><img src="krampus.webp" alt=""></div><div class="l-txt"><h1>Le Krampus attaque</h1><p class="q">${esc(a.name)}</p><p class="krule">${esc(a.rule)}</p><p class="sco">Le dernier perd ${KRAMPUS.last} points, l'avant-dernier ${KRAMPUS.second}.</p></div></div>`; },
+    kintro(st) { const a = attack(st); return `<div class="lobby kr"><div class="l-art"><img src="krampus.webp" alt=""></div><div class="l-txt"><h1>Le Krampus attaque</h1><p class="q">${esc(a.name)}</p><p class="krule">${esc(a.rule)}</p><p class="sco">Pour le mini classement du Krampus. Le score général ne bouge pas.</p></div></div>`; },
     kr(st) {
       const a = attack(st);
       if (st.ph === "kplay") {
         if (a.id === "compte") return `<div class="gifts" id="gifts">${gifts(st)}</div>`;
-        if (a.id === "ordre") return `<div class="ask"><p class="lead">Le Krampus ordonne :</p><p class="q ordre">${esc(st.d.o)}</p><p class="lead">Le dernier perd. ${st.d.l1 ? esc(pname(st.d.l1)) + " s'est fait avoir…" : "Vite !"}</p></div>`;
+        if (a.id === "ordre") return `<div class="ask"><p class="lead">Le Krampus ordonne :</p><p class="q ordre">${esc(st.d.o)}</p><p class="lead">Les plus rapides gagnent. ${st.d.l1 ? esc(pname(st.d.l1)) + " est premier !" : "Vite !"}</p></div>`;
         if (a.id === "dort") return `<div class="ask"><img class="dodo" id="dodo" src="krampus.webp" alt=""><p class="q" id="dodot">Chut…</p></div>`;
         return `<div class="ask"><p class="q">${{ pet: "Ça sent bizarre ici… Qui a pété ?", dinde: "Attrapez cette dinde !", dit: "Krampus a dit…", reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus" }[a.id]}</p><p class="lead">${a.id === "pet" ? "Votez en secret. Les coupables accusent toujours les premiers." : a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
       }
-      const r = st.d.res || [], w = st.d.won || {}, lost = Object.keys(w).filter((id) => w[id] === -KRAMPUS.last), fr = (n) => (n / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
+      const r = st.d.res || [], w = st.d.mini || {}, guilty = a.id === "pet" ? r.filter((x) => x.raw > 1 && x.raw === r[0].raw).map((x) => x.id) : [], best = a.id === "pet" ? guilty : Object.keys(w).filter((id) => w[id] === KRAMPUS.win[0]), mr = miniRank().filter((x) => x.n > 0), fr = (n) => (n / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
       const lab = (v) => a.id === "ordre" ? "" : a.id === "pet" ? v + " voix" : v == null ? "Rien" : a.id === "dit" ? (Math.floor(v / 1e5) ? Math.floor(v / 1e5) + " erreur" + (v >= 2e5 ? "s" : "") : "Sans faute") : a.id === "dinde" && v >= 5e5 ? Math.round((1e6 - v) / 1000) + " sur 10" : a.id === "dort" ? (v >= 5e5 ? Math.round((1e6 - v) / 1000) + " %" : "Volé en " + fr(v)) : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
-      return `<div class="krrev"><div><div class="big-face hot">${lost.length ? pface(lost[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${lost.length > 1 ? "Le Krampus en attrape " + lost.length : lost.length && a.id === "pet" ? "C'était " + esc(pname(lost[0])) : lost.length ? "Le Krampus attrape " + esc(pname(lost[0])) : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : ""}</div>
+      return `<div class="krrev"><div><div class="big-face hot">${best.length ? pface(best[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${a.id === "pet" ? (guilty.length > 1 ? "Un coup monté à " + guilty.length : guilty.length ? "C'était " + esc(pname(guilty[0])) : "Le mystère reste entier") : best.length ? esc(pname(best[0])) + " bat le Krampus" : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : a.id === "pet" ? `<p class="lead">Ceux qui l'ont accusé gagnent ${KRAMPUS.win[1]} points.</p>` : ""}
+          ${mr.length ? `<div class="krmini"><h2>Mini classement</h2><p>${mr.map((x) => `<span>${x.pos}. ${esc(pname(x.id))} <b>${x.n}</b></span>`).join("")}</p></div>` : ""}</div>
         <ol class="board">${r.map((x, i) => `<li style="--i:${i}"><span class="pos">${i + 1}</span>${pface(x.id)}<b>${esc(pname(x.id))}</b><span class="kv">${lab(x.raw)} ${gain(w, x.id)}</span></li>`).join("")}</ol></div>`;
     },
     faux(st) {
@@ -248,7 +249,7 @@ const TV = (() => {
   let prev = "";
   function sound(st) {
     const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ stop: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "kr" ? S.boom : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    ({ stop: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
