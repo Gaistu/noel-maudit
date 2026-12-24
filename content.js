@@ -63,7 +63,17 @@ const ATTACKS = [
     pairs: [["🎅", "🤶"], ["🎄", "🌲"], ["🦌", "🐂"], ["🎃", "🍊"], ["🧟‍♂️", "🧟‍♀️"], ["🌕", "🌝"], ["⛄", "☃️"], ["🔔", "🛎️"], ["🐺", "🦊"], ["💀", "👻"]] },
   { id: "compte", name: "La Hotte", rule: "Compte les cadeaux volés qui passent à la TV. Ils disparaissent au bout de 5 secondes.", secs: 22 },
   { id: "chrono", name: "Les Dix Secondes", rule: "Appuie sur Départ, compte dans ta tête, puis arrête-toi à exactement 10 secondes.", secs: 24 },
+  { id: "pet", name: "Qui a pété ?", rule: "Ça sent bizarre ici. Vote pour le coupable. Le plus accusé perd 2 points, le deuxième 1 point.", secs: 20 },
+  { id: "dinde", name: "La Dinde en fuite", rule: "Une dinde s'échappe sur ton téléphone. Attrape-la 10 fois, le plus vite possible.", secs: 25 },
+  { id: "dort", name: "Chut, il dort", rule: "Garde le doigt appuyé pour voler ses cadeaux. Dès que le Krampus ouvre un œil, lâche tout !", secs: 24 },
+  { id: "dit", name: "Krampus a dit", rule: "Tape seulement si c'est le Krampus qui le dit. Si c'est quelqu'un d'autre, ne touche à rien !", secs: 17 },
+  { id: "ordre", name: "Les Ordres idiots", rule: "Posez vos téléphones et regardez la TV. Le Krampus donne un ordre, et le dernier à obéir perd.", secs: 0 },
 ];
+
+/* Les Ordres idiots : le dernier à le faire perd, c'est le maître du jeu qui juge */
+const ORDERS = ["Fais des bois de renne avec tes mains", "Touche quelque chose de rouge", "Imite une dinde, avec le bruit", "Tire la langue comme le Krampus", "Tiens-toi debout sur un pied", "Fais un cœur avec ton voisin",
+  "Crie « Joyeux Noël »", "Mets une serviette sur ta tête", "Imite un bébé qui pleure", "Touche le sol avec une main", "Fais semblant de dormir", "Applaudis au-dessus de ta tête", "Fais la pire grimace possible", "Montre quelqu'un du doigt en criant « C'est lui ! »",
+  "Fais le fantôme, avec le bruit", "Tope dans la main de deux personnes"];
 
 const CONTENT = {
   // Le Faussaire : q = phrase avec ____ · a = la vérité · f = mensonges de secours (utilisés si peu de réponses)

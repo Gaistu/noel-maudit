@@ -117,11 +117,13 @@ const TV = (() => {
       const a = attack(st);
       if (st.ph === "kplay") {
         if (a.id === "compte") return `<div class="gifts" id="gifts">${gifts(st)}</div>`;
-        return `<div class="ask"><p class="q">${{ reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus" }[a.id]}</p><p class="lead">${a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
+        if (a.id === "ordre") return `<div class="ask"><p class="lead">Le Krampus ordonne :</p><p class="q ordre">${esc(st.d.o)}</p><p class="lead">Le dernier perd. ${st.d.l1 ? esc(pname(st.d.l1)) + " s'est fait avoir…" : "Vite !"}</p></div>`;
+        if (a.id === "dort") return `<div class="ask"><img class="dodo" id="dodo" src="krampus.webp" alt=""><p class="q" id="dodot">Chut…</p></div>`;
+        return `<div class="ask"><p class="q">${{ pet: "Ça sent bizarre ici… Qui a pété ?", dinde: "Attrapez cette dinde !", dit: "Krampus a dit…", reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus" }[a.id]}</p><p class="lead">${a.id === "pet" ? "Votez en secret. Les coupables accusent toujours les premiers." : a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
       }
       const r = st.d.res || [], w = st.d.won || {}, lost = Object.keys(w).filter((id) => w[id] === -KRAMPUS.last), fr = (n) => (n / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
-      const lab = (v) => v == null ? "Rien" : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
-      return `<div class="krrev"><div><div class="big-face hot">${lost.length ? pface(lost[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${lost.length > 1 ? "Le Krampus en attrape " + lost.length : lost.length ? "Le Krampus attrape " + esc(pname(lost[0])) : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : ""}</div>
+      const lab = (v) => a.id === "ordre" ? "" : a.id === "pet" ? v + " voix" : v == null ? "Rien" : a.id === "dit" ? (Math.floor(v / 1e5) ? Math.floor(v / 1e5) + " erreur" + (v >= 2e5 ? "s" : "") : "Sans faute") : a.id === "dinde" && v >= 5e5 ? Math.round((1e6 - v) / 1000) + " sur 10" : a.id === "dort" ? (v >= 5e5 ? Math.round((1e6 - v) / 1000) + " %" : "Volé en " + fr(v)) : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
+      return `<div class="krrev"><div><div class="big-face hot">${lost.length ? pface(lost[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${lost.length > 1 ? "Le Krampus en attrape " + lost.length : lost.length && a.id === "pet" ? "C'était " + esc(pname(lost[0])) : lost.length ? "Le Krampus attrape " + esc(pname(lost[0])) : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : ""}</div>
         <ol class="board">${r.map((x, i) => `<li style="--i:${i}"><span class="pos">${i + 1}</span>${pface(x.id)}<b>${esc(pname(x.id))}</b><span class="kv">${lab(x.raw)} ${gain(w, x.id)}</span></li>`).join("")}</ol></div>`;
     },
     faux(st) {
@@ -253,6 +255,8 @@ const TV = (() => {
     music(st);
     const pk = $("#pclk");
     if (pk && st.ph === "stop" && !st.paused) { const e = store.now() - st.d.t0 - 3000, v = e < 0 ? String(Math.max(1, Math.ceil(-e / 1000))) : "Comptez dans votre tête…"; if (pk.textContent !== v) { pk.textContent = v; e < 0 ? S.tick() : S.go(); } }
+    const dd = $("#dodo");
+    if (dd && st.ph === "kplay" && !st.paused) { const [z] = napping(st.d.plan, store.now() - st.d.t0), v = z ? "Chut… il dort" : "IL REGARDE !"; if ($("#dodot").textContent !== v) { $("#dodot").textContent = v; dd.className = "dodo" + (z ? "" : " woke"); if (!z) S.buzz(); } }
     const pd = $("#pads");
     if (pd && st.ph === "show" && !st.paused) {          // allume les couleurs une par une
       const s = padStep(st.d.seq.length), e = store.now() - st.d.t0 - 900, i = Math.floor(e / s), lit = e >= 0 && i < st.d.seq.length && e % s < s * 0.68 ? i : -1;

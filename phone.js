@@ -28,6 +28,7 @@ const Player = (() => {
   /* ----- défis du Krampus : tout se mesure sur le téléphone, le réseau ne compte pas ----- */
   let K = {}, C = {}, X = {};                                     // C : suite tapée aux Couleurs maudites
   const kr = (v, msg) => { const st = DATA().st; if (K.sent || !st || st.key !== K.key || st.ph !== "kplay") return; K.sent = true; K.msg = msg; send(st, v); };
+  const hop = () => { const d = $("#dinde"); if (d) { d.style.left = Math.random() * 78 + "%"; d.style.top = Math.random() * 84 + "%"; } K.jump = performance.now(); };
   const sec = (ms) => (ms / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
   /* Pile à l'heure : 3, 2, 1, puis chrono visible 2 secondes, puis caché */
   setInterval(() => {
@@ -39,6 +40,29 @@ const Player = (() => {
     const st = DATA().st; if (!st || st.ph !== "kplay" || st.paused || K.key !== st.key || K.sent) return;
     const now = store.now();
     if (st.d.a === "reflexe" && !K.go && now >= st.d.t0 + st.d.wait) { const e = $("#kpad"); if (e) { K.go = performance.now(); e.className = "kpad go"; e.textContent = "TAPE !"; } }
+    const e = now - st.d.t0, b = $("#kpad");
+    if (st.d.a === "dinde") {
+      if (!K.t) { K.t = performance.now(); K.jump = 0; }
+      if (performance.now() - K.jump > 1100) hop();
+      if (now >= st.ends) { kr(1e6 - K.taps * 1000, K.taps + " sur 10"); render(); }
+    }
+    if (st.d.a === "dort" && b) {
+      const [z, d] = napping(st.d.plan, e), dt = Math.min(200, e - (K.last || e)); K.last = e; K.p = K.p || 0;
+      if (K.hold && z) K.p = Math.min(100, K.p + dt / 85);
+      if (K.hold && !z && d > 380) { K.hold = false; K.p = Math.max(0, K.p - 25); K.oups = now; vib([150, 60, 150]); }
+      const txt = K.oups && now - K.oups < 900 ? "Il t'a vu ! −25 %" : !z ? "IL REGARDE ! Lâche !" : K.hold ? "Vole, vole…" : "Garde le doigt appuyé", c = "kpad dort" + (z ? K.hold ? " go" : "" : " woke");
+      if (b.textContent !== txt) b.textContent = txt; if (b.className !== c) b.className = c; const j = $("#kj"); if (j) j.style.width = K.p + "%";
+      if (K.p >= 100) { kr(Math.round(e), "Tous les cadeaux volés"); render(); } else if (now >= st.ends) { kr(Math.round(1e6 - K.p * 1000), Math.round(K.p) + " % volés"); render(); }
+    }
+    if (st.d.a === "dit" && b) {
+      const T = 1700, i = Math.floor((e - 900) / T); K.err = K.err || 0; K.sum = K.sum || 0;
+      if (i >= 0 && i !== K.i) {
+        if (K.i != null && st.d.plan[K.i] === "1" && !K.hit) K.err++;               // ordre du Krampus ignoré
+        K.i = i; K.hit = false; K.at = performance.now();
+        if (i >= st.d.plan.length) { kr(K.err * 1e5 + Math.min(99999, K.sum), K.err ? K.err + (K.err > 1 ? " erreurs" : " erreur") : "Sans faute"); return render(); }
+        b.className = "kpad"; b.textContent = st.d.plan[i] === "1" ? "Krampus dit : TAPE !" : ["TAPE !", "La Mère Noël dit : TAPE !", "Allez, tape !", "Le Lutin dit : TAPE !", "Vite, TAPE !", "Le Père Noël dit : TAPE !"][(i + st.d.wait) % 6];
+      }
+    }
     if (st.d.a === "martele" && now >= st.ends) { kr(-K.taps, K.taps + " coups"); render(); }
   }, 16);
   const VIEW = {
@@ -50,6 +74,11 @@ const Player = (() => {
       const a = st.d.a;
       if (a === "reflexe") return `<button id="kpad" class="kpad" data-t="reflexe">Attends…</button>`;
       if (a === "martele") return `<button id="kpad" class="kpad go" data-t="martele">0</button>`;
+      if (a === "pet") return `<h2>Qui a pété ?</h2>` + people(st, null);
+      if (a === "ordre") return wait("Regarde la TV", "Et obéis vite. Le dernier perd !");
+      if (a === "dinde") return `<p class="cen" id="kn">Attrape la dinde : 0 sur 10</p><div class="pen"><button id="dinde" data-t="dinde" style="left:40%;top:40%">🦃</button></div>`;
+      if (a === "dort") return `<div class="jauge"><i id="kj"></i></div><button id="kpad" class="kpad dort" data-t="dort">Garde le doigt appuyé</button>`;
+      if (a === "dit") return `<button id="kpad" class="kpad" data-t="dit">Prêt…</button>`;
       if (a === "chrono") return `<button id="kpad" class="kpad go" data-t="chrono">Départ</button>`;
       if (a === "compte") return `<p class="pq">Combien de cadeaux passent à la TV ?</p><label for="num">Ton compte</label><input id="num" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="send">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="kcount">Valider</button>`;
       if (K.odd == null) { K.odd = Math.floor(Math.random() * 42); K.pen = 0; K.t = performance.now(); }
@@ -179,7 +208,7 @@ const Player = (() => {
       if (!pid) { pid = "p" + uid(); mem.set("pid", pid); } err = ""; stayAwake(); store.set("players/" + pid, { name: n, g: sel, joined: SV });
     },
     kcount(_, st) { const n = parseInt($("#num").value, 10); if (isNaN(n)) return (err = "Tape un nombre."); err = ""; kr(n, "Tu as compté " + n); },
-    pick(v, st) { vib(15); send(st, ["faux", "dessin"].includes(st.g) ? +v : v); },
+    pick(v, st) { vib(15); if (st.g === "kr") return kr(v, "Accusation enregistrée"); send(st, ["faux", "dessin"].includes(st.g) ? +v : v); },
     lie(_, st) { const t = $("#ans").value.trim(), a = norm(st.d.deck[st.i].a), n = norm(t); if (!t) return (err = "Écris quelque chose."); if (n && (n === a || (a.length > 4 && n.includes(a)))) return (err = "Trop proche de la vérité ! Invente autre chose."); err = ""; send(st, t); },
     num(_, st) { let x = $("#num").value.replace(/[\s\u202f\u00a0]/g, ""); if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, ""); const n = Number(x.replace(",", ".")); /* « 8,3 », « 8.3 » et « 40.075 » acceptés */ if ($("#num").value.trim() === "" || !isFinite(n)) return (err = "Tape un nombre."); err = ""; send(st, n); },
     redo(_, st) { store.set("in/" + st.key + "/" + pid, null); },
@@ -203,10 +232,14 @@ const Player = (() => {
     const t = el.dataset.t;
     if (t === "reflexe") { if (K.go) { const ms = Math.round(performance.now() - K.go); kr(ms, sec(ms)); } else { vib(300); kr(9999, "Trop tôt !"); } }
     if (t === "martele") { if (store.now() < st.ends) { el.textContent = ++K.taps; vib(8); } return; }
+    if (t === "dinde") { K.taps++; vib(20); const n = $("#kn"); if (n) n.textContent = `Attrape la dinde : ${K.taps} sur 10`; if (K.taps >= 10) { const ms = Math.round(performance.now() - K.t); kr(ms, "Attrapée en " + sec(ms)); } else { hop(); return; } }
+    if (t === "dort") { K.hold = true; return; }
+    if (t === "dit") { if (K.i == null || K.hit) return; K.hit = true; if (st.d.plan[K.i] === "1") { K.sum += Math.round(performance.now() - K.at); el.className = "kpad go"; el.textContent = "Oui !"; } else { K.err++; el.className = "kpad faute"; el.textContent = "RATÉ ! Il n'a rien dit."; vib(250); } return; }
     if (t === "chrono") { if (!K.t) { K.t = performance.now(); el.textContent = "Stop"; el.className = "kpad"; vib(30); return; } if (performance.now() - K.t < 400) return; const ms = performance.now() - K.t; kr(Math.round(Math.abs(ms - 10000)), "Tu as tenu " + sec(ms)); }
     if (t === "cell") { if (+el.dataset.v === K.odd) { const ms = Math.round(performance.now() - K.t + K.pen); kr(ms, "Trouvé en " + sec(ms)); } else if (!el.classList.contains("bad")) { K.pen += 2000; el.classList.add("bad"); vib(120); } }
     render();
   });
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { K.hold = false; });
   return { render, act: (a, v) => { if (A[a]) { A[a](v, DATA().st || {}); render(); } } };
 })();
 
@@ -238,11 +271,11 @@ const MJ = (() => {
     if (st.g === "zoom") h += st.ph === "intro" ? (DATA().films ? info("Images prêtes sur la TV", DATA().films) : `<p class="err">Aucune photo. Sur la TV, clique sur « Chercher les photos », attends un peu, puis lance l'épreuve.</p>`) : d.deck && st.ph !== "scores" ? info("L'objet", esc(d.deck[st.i])) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé.</p>` + judge() : "") : "";
     if (st.g === "mime" && st.ph === "act") h += info(esc(pname(d.who)) + " mime", esc(d.words[d.k])) + `<p>Qui a trouvé ?</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.who).map((id) => `<button data-a="found" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` + b("pass", "", "Passer ce mot", "alt");
     if (st.g === "bombe" && st.ph === "tick") h += info("La bûche est chez", esc(pname(d.who))) + (d.prev ? b("back", "", `Refuser la réponse de ${esc(pname(d.prev))}`, "alt") : "");
-    if (st.g === "kr") { const a = attack(st); h += info("Défi du Krampus", esc(a.name)) + `<p>${esc(a.rule)}</p>` + (a.id === "compte" && st.ph === "kplay" ? info("Nombre de cadeaux", d.n) : ""); }
+    if (st.g === "kr") { const a = attack(st); h += info("Défi du Krampus", esc(a.name)) + `<p>${esc(a.rule)}</p>` + (a.id === "compte" && st.ph === "kplay" ? info("Nombre de cadeaux", d.n) : "") + (a.id === "ordre" && st.ph === "kplay" ? info("L'ordre", esc(d.o)) + `<p>${d.l1 ? esc(pname(d.l1)) + " est dernier : −" + KRAMPUS.last + ". Qui était l'avant-dernier ?" : "Qui a obéi en dernier ?"}</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.l1).map((id) => `<button data-a="perdant" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` : ""); }
     const ask = ASK.includes(st.ph);
-    if (ask) { const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && !(st.ph === "guess" && id === d.who) && !(st.ph === "repeat" && !alive(st).includes(id)) && !(box[id] && (st.ph !== "draw" || box[id].ok))); h += `<p>${l.length ? "On attend " + l.map((id) => esc(pname(id))).join(", ") + "." : "Tout le monde a répondu."}</p>`; }
+    if (ask && d.a !== "ordre") { const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && !(st.ph === "guess" && id === d.who) && !(st.ph === "repeat" && !alive(st).includes(id)) && !(box[id] && (st.ph !== "draw" || box[id].ok))); h += `<p>${l.length ? "On attend " + l.map((id) => esc(pname(id))).join(", ") + "." : "Tout le monde a répondu."}</p>`; }
     const need = ["last", "buzz"].includes(st.ph);
-    return `<div class="rhead"><h1>${esc(g.name)}</h1>${clock(st)}</div>${h}${need ? "" : b("next", "", LABEL[st.ph] || "Suite", "big")}
+    return `<div class="rhead"><h1>${esc(g.name)}</h1>${clock(st)}</div>${h}${need ? "" : b("next", "", d.a === "ordre" && st.ph === "kplay" ? (d.l1 ? "Personne d'autre" : "Annuler, personne ne perd") : LABEL[st.ph] || "Suite", "big")}
       ${st.ends || st.ph === "tick" ? b("pause", "", st.paused ? "Reprendre" : "Pause", "alt") : ""}${st.ph === "scores" ? "" : conf("stop", "", st.g === "kr" ? "Renvoyer le Krampus" : "Arrêter " + (st.g === "tir" ? "le tirage" : "cette épreuve"))}`;
   }
   const board = () => ranking().map((r) => `<div class="prow">${pface(r.id)}<b>${r.pos}. ${esc(pname(r.id))}</b><button data-a="adj" data-v="${r.id}|-1" aria-label="retirer 1 point">−</button><strong>${r.n}</strong><button data-a="adj" data-v="${r.id}|1" aria-label="ajouter 1 point">+</button></div>`).join("") || `<p>Personne n'est encore entré.</p>`;
@@ -270,7 +303,7 @@ const MJ = (() => {
     say() { const i = $("#say"); if (i.value.trim()) { cmd("say", i.value.trim(), "mj"); i.value = ""; } },
     wipe() { cmd("reset", "", "mj"); store.set("players", null); },
   };
-  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "draw", "autre", "replay", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
+  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "perdant", "draw", "autre", "replay", "reset", "judge", "found", "pass", "back"]) A[t] = pass(t);
   return { render, act: (a, v) => { if (A[a]) { if (a !== "sure") sure = ""; A[a](v); vib(10); render(); } } };
 })();
 

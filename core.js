@@ -24,6 +24,8 @@ const face = (perId) => { const p = persona(perId); return !p ? `<span class="em
 const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
 const game = (id) => GAMES.find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
 const attack = (st) => ATTACKS.find((a) => a.id === (st.d || {}).a);
+/* « Chut, il dort » : le Krampus dort-il à l'instant e (ms) ? renvoie [dort, depuis combien de temps] */
+const napping = (plan, e) => { let t = 0, s = true; for (const x of String(plan).split(",").map(Number)) { if (e < t + x) return [s, e - t]; t += x; s = !s; } return [true, 9999]; };
 const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop"];      // phases où l'on attend les téléphones
 const inputs = (key) => (DATA().in || {})[key] || {};
 

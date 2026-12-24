@@ -316,6 +316,18 @@ const Engine = (() => {
   };
   /* ---------- Le Krampus : défis éclair (v = plus petit est meilleur) ---------- */
   E.kr = {
+    done: (st) => (st.d.a === "ordre" ? false : null),
+    /* dort : durées alternées sommeil / réveil en ms · dit : 1 = le Krampus l'a dit */
+    plan(id) {
+      if (id === "dort") { const l = []; for (let t = 0; t < 26000; ) { const a = 1300 + Math.round(Math.random() * 2600), b = 1100 + Math.round(Math.random() * 900); l.push(a, b); t += a + b; } return l.join(","); }
+      if (id === "dit") return shuffle([1, 1, 1, 1, 0, 0, 0, 0, Math.random() < 0.5 ? 1 : 0]).join("");
+      return null;
+    },
+    cmd(st, type, arg) {
+      if (type !== "perdant" || st.ph !== "kplay" || st.d.a !== "ordre" || !players()[arg]) return;
+      if (!st.d.l1) return put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { l1: arg }) }));
+      if (arg !== st.d.l1) { cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { l2: arg }) }); this.next(cur); }
+    },
     grace: 2600,
     open(id) {
       const a = ATTACKS.find((x) => x.id === id) || pick("kr", ATTACKS, 1)[0], run = "kr" + uid();
@@ -326,7 +338,14 @@ const Engine = (() => {
       const a = attack(st);
       if (st.ph === "kintro") {
         const t0 = Math.round(store.now()), wait = 3000 + Math.round(Math.random() * 5000), pair = a.pairs ? shuffle(a.pairs)[0] : null;
-        go("kplay", a.secs + (a.id === "reflexe" ? wait / 1000 : 0), { t0, wait, pair: pair ? shuffle(pair) : null, n: 13 + Math.floor(Math.random() * 15), nc: ["reflexe", "chrono"].includes(a.id) ? 1 : null });
+        go("kplay", a.secs + (a.id === "reflexe" ? wait / 1000 : 0), { t0, wait, pair: pair ? shuffle(pair) : null, n: 13 + Math.floor(Math.random() * 15), nc: ["reflexe", "chrono", "dit"].includes(a.id) ? 1 : null, plan: this.plan(a.id), o: a.id === "ordre" ? pick("ordre", ORDERS, 1)[0] : null, l1: null, l2: null });
+      } else if (st.ph === "kplay" && a.id === "ordre") {
+        const m = {}; if (st.d.l1) m[st.d.l1] = -KRAMPUS.last; if (st.d.l2) m[st.d.l2] = -KRAMPUS.second;
+        go("reveal", 0, { nc: null, res: here(st).filter((id) => !m[id]).concat(st.d.l2 || [], st.d.l1 || []).map((id) => ({ id, raw: 0 })), won: award(m) });
+      } else if (st.ph === "kplay" && a.id === "pet") {
+        const c = tally(st), l = here(st).map((id) => ({ id, raw: c[id] || 0 })).sort((x, y) => x.raw - y.raw), lv = [...new Set(l.map((x) => x.raw))].filter(Boolean).sort((x, y) => y - x), m = {};
+        for (const x of l) if (x.raw && x.raw === lv[0]) m[x.id] = -KRAMPUS.last; else if (x.raw && x.raw === lv[1]) m[x.id] = -KRAMPUS.second;
+        go("reveal", 0, { nc: null, res: l, won: award(m) });
       } else if (st.ph === "kplay") {
         const l = here(st).map((id) => { const v = val(st, id); return { id, v: v == null ? 1e9 : a.id === "compte" ? Math.abs(v - st.d.n) : v, raw: v == null ? null : v, t: (inputs(st.key)[id] || {}).t || 0 }; }).sort((x, y) => x.v - y.v || x.t - y.t);
         const m = {}, out = l.filter((x) => x.v >= 1e9), n = l.length;
