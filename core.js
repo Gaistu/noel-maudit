@@ -42,6 +42,8 @@ const inputs = (key) => (DATA().in || {})[key] || {};
 const chest = (e) => Math.min(10, 1 + Math.floor(Math.max(0, e) / 2200));
 /* Mémoire maudite : dessine la scène */
 const sceneHtml = (sc, c) => `<div class="gifts scene ${c || ""}">${String(sc).split(",").map((x) => x.split(":").map(Number)).map(([k, o, x, y, r]) => `<span style="left:${(k % 7) * 14 + 1 + x / 10}%;top:${Math.floor(k / 7) * 24.5 + 1 + y / 8}%;--r:${r}deg">${CONTENT.scene[o][0]}</span>`).join("")}</div>`;
+/* Buzzers : joueurs dans l'ordre d'arrivée, avec leur retard sur le premier */
+const buzzOrder = (key) => { const l = Object.entries(inputs(key)).filter(([id]) => players()[id]).map(([id, x]) => ({ id, t: x.t })).sort((a, b) => a.t - b.t); return l.map((x) => Object.assign(x, { late: x.t - l[0].t })); };
 /* Plus ou moins ? : la bonne case, "a" ou "b" */
 const plusGood = (q) => ((q[2] > q[4]) !== !!q[6] ? "a" : "b");
 const bank = (id) => Math.max(5, totals()[id] || 0);

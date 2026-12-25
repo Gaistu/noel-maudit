@@ -425,6 +425,24 @@ const Engine = (() => {
         const g = Object.assign({}, st.d.g); [g[from], g[arg]] = [g[arg], g[from]]; cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { g }) }); this.turn(st.d.k + 1, from + ">" + arg);
       },
     },
+    /* ---------- Buzzers libres ---------- (i = numéro de la question ; box = clé des appuis, pour montrer l'ordre) */
+    buzzer: {
+      begin() { this.start({ val: 1 }); },
+      start(d) { go("libre", 0, Object.assign({ out: "", who: null, box: null, won: null }, d)); },
+      done: () => null,
+      tick(st) { if (st.ph !== "libre" || st.paused) return; const out = (st.d.out || "").split(","), b = buzzOrder(st.key).filter((x) => !out.includes(x.id))[0]; if (b) go("buzz", 0, { who: b.id, box: st.key }); },
+      next(st) {
+        if (st.ph === "buzz") return this.cmd(st, "judge", "0");
+        cur = Object.assign({}, cur, { i: cur.i + 1 }); this.start({});
+      },
+      cmd(st, type, arg) {
+        if (type === "valeur" && [0, 1, 2, 3, 5].includes(+arg) && st.ph !== "reveal") return put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { val: +arg }) }));
+        if (type !== "judge" || st.ph !== "buzz") return;
+        if (arg === "1") return go("reveal", 0, { won: award({ [st.d.who]: st.d.val }) });
+        const out = (st.d.out ? st.d.out + "," : "") + st.d.who;
+        pids().every((id) => out.split(",").includes(id)) ? go("reveal", 0, { who: null, out }) : go("libre", 0, { out, who: null });
+      },
+    },
     /* ---------- Qui suis-je ? ---------- */
     suis: {
       begin() { this.start({ deck: pick("suis", CONTENT.suis, game("suis").rounds) }); },

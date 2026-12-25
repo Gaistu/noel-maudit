@@ -15,6 +15,9 @@ const PERSONAS = [
 
 /* ordre du menu · icon = image i1 à i8 · rounds = nombre de tours */
 const GAMES = [
+  { id: "buzzer", icon: "i26", name: "Buzzers libres", time: "autant que tu veux", rounds: 1,
+    rules: ["Le maître du jeu pose ses propres questions, à voix haute.", "Buzze dès que tu sais. La TV montre qui a été le plus rapide.", "Mauvaise réponse : tu es bloqué, et c'est au suivant."],
+    score: "Le maître du jeu choisit combien vaut chaque question." },
   { id: "dessin", icon: "i2", name: "Dessin maudit", time: "7 min", rounds: 1, draw: 90,
     rules: ["Chacun reçoit un sujet absurde, rien que pour lui.", "Dessine-le au doigt, sans écrire de mots.", "Les dessins passent à la TV : retrouve le vrai sujet parmi des pièges très proches."],
     score: "Sujet trouvé : 2 points, et 1 de plus pour le premier. L'artiste gagne 1 point par joueur qui trouve, 3 au maximum." },

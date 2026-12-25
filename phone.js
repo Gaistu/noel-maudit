@@ -263,6 +263,12 @@ const Player = (() => {
       if (st.ph === "voir") return see;
       return see + (d.who === pid ? `<button class="btn big" data-a="troc" data-v="">Je garde</button><h2>Ou j'échange avec</h2>` + `<div class="choices">${(d.ord || []).filter((id) => id !== pid && players()[id]).map((id) => `<button data-a="troc" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` : `<p class="cen">C'est à ${esc(pname(d.who))} de choisir.</p>`);
     },
+    buzzer(st) {
+      const out = (st.d.out || "").split(",").includes(pid);
+      if (st.ph === "libre") return out ? wait("Bloqué", "Tu pourras rejouer à la prochaine question.") : `<button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
+      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Dis ta réponse à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé", out ? "Tu pourras rejouer à la prochaine question." : "Reste prêt, ça peut être à toi.");
+      return got(st);
+    },
     suis(st) {
       const out = (st.d.out || "").split(",").includes(pid);
       if (st.ph === "indice") return out ? wait("Bloqué", "Tu pourras rejouer au prochain personnage.") : `<p class="cen">${5 - st.d.k} point${st.d.k < 4 ? "s" : ""} si tu trouves maintenant</p><button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
@@ -409,7 +415,7 @@ const MJ = (() => {
   const b = (a, v, t, c) => `<button class="btn ${c || ""}" data-a="${a}" data-v="${esc(v || "")}">${t}</button>`;
   const conf = (a, v, t, c) => b(sure === a + v ? a : "sure", sure === a + v ? v : a + v, sure === a + v ? "Appuie encore pour confirmer" : t, c || "ghost");
   let jn = null, jnKey = "";                                      // tri des réponses : première réponse à regrouper
-  const LABEL = { role: "Commencer les missions", mission: "Voir le résultat", bilan: "Continuer", voir: "Commencer les échanges", tour: "Garder le cadeau, au suivant", indice: "Indice suivant", tri: "C'est bon, afficher à la TV", bid: "Adjugé !", prove: "Arrêter le chrono", intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", stop: "Voir les temps", bet: "Fermer les paris", chest: "Fermer le coffre", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
+  const LABEL = { libre: "Personne ne trouve, question suivante", role: "Commencer les missions", mission: "Voir le résultat", bilan: "Continuer", voir: "Commencer les échanges", tour: "Garder le cadeau, au suivant", indice: "Indice suivant", tri: "C'est bon, afficher à la TV", bid: "Adjugé !", prove: "Arrêter le chrono", intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", stop: "Voir les temps", bet: "Fermer les paris", chest: "Fermer le coffre", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
   const info = (t, s) => `<div class="info"><small>${t}</small><b>${s}</b></div>`;
   const judge = () => `<div class="duo">${b("judge", "1", "Bonne réponse", "good")}${b("judge", "0", "Raté", "bad")}</div>`;
   function control(st) {
@@ -430,6 +436,7 @@ const MJ = (() => {
     if (st.g === "traitre" && d.tr && st.ph !== "scores") h += info("Le traître", esc(pname(d.tr))) + (st.ph === "bilan" ? `<p>Laisse-les discuter, puis continue.</p>` : "");
     if (st.g === "poker" && st.ph === "bet" && d.cards) h += info("Les cartes", Object.keys(d.cards).filter((id) => players()[id]).map((id) => esc(pname(id)) + " " + d.cards[id]).join(", "));
     if (st.g === "cadeaux" && d.g && st.ph !== "scores") h += info("Les cadeaux", Object.keys(d.g).filter((id) => players()[id]).map((id) => esc(pname(id)) + " " + GIFTS[d.g[id]][0]).join(", ")) + (st.ph === "tour" ? `<p>C'est à ${esc(pname(d.who))} de choisir.</p>` : "");
+    if (st.g === "buzzer" && ["libre", "buzz"].includes(st.ph)) h += `<p>${st.ph === "libre" ? "Pose ta question " + (st.i + 1) + " à voix haute." : esc(pname(d.who)) + " a buzzé."}</p>` + (st.ph === "buzz" ? judge() : "") + `<h2>La question vaut</h2><div class="vals">${[0, 1, 2, 3, 5].map((n) => `<button data-a="valeur" data-v="${n}" class="${d.val === n ? "on" : ""}">${n}</button>`).join("")}</div>`;
     if (st.g === "suis" && d.deck && st.ph !== "scores") h += info("La réponse", esc(d.deck[st.i].n)) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé, pour ${5 - d.k} point${d.k < 4 ? "s" : ""}.</p>` + judge() : "");
     if (st.g === "plus" && d.qs && st.ph === "answer") h += info("La réponse", esc(d.qs[d.k][plusGood(d.qs[d.k]) === "a" ? 1 : 3]));
     if (st.g === "memoire" && d.k != null && st.ph === "answer") h += info("La réponse", esc(d.qs[d.k].r[+d.qs[d.k].good]));
@@ -451,7 +458,7 @@ const MJ = (() => {
     const ask = ASK.includes(st.ph);
     if (ask && d.a !== "ordre") { const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && !(st.ph === "guess" && id === d.who) && !((st.ph === "repeat" || st.g === "plus") && !alive(st).includes(id)) && !(st.ph === "mission" && !d.teams[d.k].split(",").includes(id)) && !(box[id] && (st.ph !== "draw" || box[id].ok))); h += `<p>${l.length ? "On attend " + l.map((id) => esc(pname(id))).join(", ") + "." : "Tout le monde a répondu."}</p>`; }
     const need = ["last", "buzz"].includes(st.ph);
-    return `<div class="rhead"><h1>${esc(g.name)}</h1>${clock(st)}</div>${h}${need ? "" : b("next", "", d.a === "ordre" && st.ph === "kplay" ? (d.l1 ? "Personne d'autre" : "Annuler, personne ne gagne") : (st.g === "memoire" && st.ph === "arm" ? "Montrer la scène" : ["onde", "seul"].includes(st.g) && st.ph === "write" ? "Fin des réponses" : LABEL[st.ph]) || "Suite", "big")}
+    return `<div class="rhead"><h1>${esc(g.name)}</h1>${clock(st)}</div>${h}${need ? "" : b("next", "", d.a === "ordre" && st.ph === "kplay" ? (d.l1 ? "Personne d'autre" : "Annuler, personne ne gagne") : (st.g === "memoire" && st.ph === "arm" ? "Montrer la scène" : ["onde", "seul"].includes(st.g) && st.ph === "write" ? "Fin des réponses" : st.g === "buzzer" && st.ph === "reveal" ? "Question suivante" : LABEL[st.ph]) || "Suite", "big")}
       ${st.ends || st.ph === "tick" ? b("pause", "", st.paused ? "Reprendre" : "Pause", "alt") : ""}${st.ph === "scores" ? "" : conf("stop", "", st.g === "kr" ? "Renvoyer le Krampus" : "Arrêter " + (st.g === "tir" ? "le tirage" : "cette épreuve"))}`;
   }
   const board = () => ranking().map((r) => `<div class="prow">${pface(r.id)}<b>${r.pos}. ${esc(pname(r.id))}</b><button data-a="adj" data-v="${r.id}|-1" aria-label="retirer 1 point">−</button><strong>${r.n}</strong><button data-a="adj" data-v="${r.id}|1" aria-label="ajouter 1 point">+</button></div>`).join("") || `<p>Personne n'est encore entré.</p>`;
@@ -481,7 +488,7 @@ const MJ = (() => {
     tjoin(v) { if (jn === null) jn = +v; else { if (jn !== +v) cmd("tri", "join|" + jn + "|" + v, "mj"); jn = null; } },
     wipe() { cmd("reset", "", "mj"); store.set("players", null); },
   };
-  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "rapide", "draw", "autre", "replay", "reset", "judge", "found", "pass", "tri", "compte"]) A[t] = pass(t);
+  for (const t of ["open", "next", "stop", "pause", "final", "lobby", "krampus", "rapide", "draw", "autre", "replay", "reset", "judge", "found", "pass", "tri", "compte", "valeur"]) A[t] = pass(t);
   return { render, act: (a, v) => { if (A[a]) { if (a !== "sure") sure = ""; A[a](v); vib(10); render(); } } };
 })();
 

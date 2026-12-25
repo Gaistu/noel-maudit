@@ -252,6 +252,13 @@ const TV = (() => {
       if (st.ph === "reveal") { const l = o.slice().sort((x, y) => d.g[y] - d.g[x]); return `<div class="ask">${msg}<p class="q">On ouvre !</p><div class="cartes dons">${l.map((id, i) => `<div style="--i:${i * 3}"><span class="don">${GIFTS[d.g[id]][0]}</span><b>${esc(pname(id))}</b><small>${GIFTS[d.g[id]][1]}</small>${gain(d.won, id) || "<em>0</em>"}</div>`).join("")}</div></div>`; }
       return `<div class="ask">${msg || `<p class="lead">Regarde ton cadeau en secret.</p>`}<div class="cartes dons">${o.map((id) => `<div class="${id === d.who ? "actif" : ""}"><span class="don">🎁</span>${pface(id)}<b>${esc(pname(id))}</b></div>`).join("")}</div><p class="q">${d.who ? esc(pname(d.who)) + ", tu gardes ou tu échanges ?" : "Un cadeau chacun"}</p></div>`;
     },
+    buzzer(st) {
+      const d = st.d, out = (d.out || "").split(","), v = d.val ? d.val + " point" + (d.val > 1 ? "s" : "") : "Pour l'honneur", l = d.box ? buzzOrder(d.box) : [];
+      const file = l.length ? `<div class="order est">${l.map((x) => `<div class="${out.includes(x.id) ? "rate" : ""}">${pface(x.id)}<b>${esc(pname(x.id))}</b><span>${x.late ? "+" + (x.late / 1000).toFixed(2).replace(".", ",") + " s" : "1er"}</span></div>`).join("")}</div>` : "";
+      if (st.ph === "libre") return `<div class="ask"><p class="lead">Question ${st.i + 1} · ${v}</p><p class="huge">BUZZEZ</p>${file || `<p class="lead">Écoutez la question du maître du jeu.</p>`}</div>`;
+      if (st.ph === "buzz") return `<div class="ask"><div class="big-face hot">${pface(d.who)}</div><p class="q">${esc(pname(d.who))}, ta réponse ?</p>${file}</div>`;
+      return d.who ? `<div class="ask"><div class="big-face caught">${pface(d.who)}</div><p class="verdict v">Bonne réponse</p>${d.val ? gains(d.won) : `<p class="q">Bravo ${esc(pname(d.who))}</p>`}</div>` : `<div class="ask"><p class="q">Personne n'a trouvé.</p></div>`;
+    },
     suis(st) {
       const c = st.d.deck[st.i], rev = st.ph === "reveal";
       return `<div class="ask"><p class="${rev ? "q" : "lead"}">${rev ? esc(c.n) : "Qui suis-je ? Encore " + (5 - st.d.k) + (st.d.k < 4 ? " points à prendre" : " point à prendre")}</p><ol class="indices">${c.h.slice(0, rev ? 5 : st.d.k + 1).map((h, i) => `<li class="${i === st.d.k && !rev ? "new" : ""}">${esc(h)}</li>`).join("")}</ol>${rev ? (st.d.won ? gains(st.d.won) : `<p class="lead">Personne n'a trouvé.</p>`) : ""}${st.ph === "buzz" ? `<div class="buzzed">${pface(st.d.who)}<b>${esc(pname(st.d.who))}</b><span>Ta réponse ?</span></div>` : ""}</div>`;
@@ -310,7 +317,7 @@ const TV = (() => {
     const fresh = paint("#main", view ? view(st) : ""); if (fresh) sound(st);
     const dead = ["coul", "plus"].includes(st.g) && !["intro", "scores"].includes(st.ph) ? pids().filter((id) => !alive(st).includes(id) && !String(st.d.fin || "").split(",").includes(id)) : [];
     const ask = ASK.includes(st.ph), vs = ask ? Engine.voters(st) : [], box = inputs(st.key), t = totals();
-    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "blind" ? ["listen", "buzz"].includes(st.ph) && id !== st.d.chef : ["zoom", "suis"].includes(st.g) && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
+    paint("#foot", ["final", "cast"].includes(st.ph) ? "" : pids().map((id) => { const ok = ask && box[id] && (st.ph !== "draw" || box[id].ok), out = st.g === "blind" ? ["listen", "buzz"].includes(st.ph) && id !== st.d.chef : ["zoom", "suis", "buzzer"].includes(st.g) && (st.d.out || "").split(",").includes(id) && st.ph !== "reveal";
       return `<div class="pl ${ask && vs.includes(id) ? (ok ? "ok" : "wait") : ""} ${out || dead.includes(id) ? "out" : ""}">${pface(id)}<div><b>${esc(pname(id))}</b><span>${t[id]}${st.ph !== "scores" && st.ph !== "last" && gain(st.d && st.d.won, id) || " pt" + (Math.abs(t[id]) > 1 ? "s" : "")}</span></div></div>`; }).join(""));
     if (fresh) fit();
     const fx = DATA().fx;
