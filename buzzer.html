@@ -38,7 +38,10 @@ li.one{background:color-mix(in srgb,var(--k) 38%,#12060f);font-size:1.7rem}li.on
 .off{background:#7a1029;color:#fff;text-align:center;padding:8px;border-radius:6px}
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick button{min-height:66px;border:2px solid var(--line);border-radius:8px;background:var(--panel);font-size:.92rem;line-height:1.15;padding:6px 4px;cursor:pointer;display:grid;justify-items:center;align-content:center;gap:2px;overflow-wrap:anywhere}.pick i{font-style:normal;font-size:1.5rem;line-height:1.1}.pick .on{border-color:var(--gold);background:#4a2a10}
 .duo{display:grid;grid-template-columns:3fr 2fr;gap:10px}.duo .btn{min-height:84px}.ok{background:#1f7a3a}.ko{background:#5c1020}
-.vals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vals button{min-height:50px;border:2px solid var(--line);border-radius:8px;background:var(--panel);font-size:1.2rem;cursor:pointer}.vals .on{border-color:var(--gold);background:#4a2a10}
+.role{display:grid;gap:4px;min-height:110px;align-content:center}.role b{font-size:1.6rem}.role span{font-size:1rem;font-weight:400}
+.free{display:flex;align-items:center;justify-content:flex-end;gap:12px;color:var(--mut)}.free input{width:110px;min-height:50px;text-align:center}
+.rank input{width:74px;min-height:48px;padding:0 4px;text-align:center;font-weight:700;color:var(--gold);appearance:textfield;-moz-appearance:textfield}.rank input::-webkit-inner-spin-button{display:none}
+.vals{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.vals button{min-height:50px;border:2px solid var(--line);border-radius:8px;background:var(--panel);font-size:1.2rem;cursor:pointer}.vals .on{border-color:var(--gold);background:#4a2a10}
 li.no{opacity:.45}li.no b{text-decoration:line-through}
 .rank li{padding:6px 6px 6px 14px}.rank button{width:48px;height:48px;border:1px solid var(--line);border-radius:8px;background:#2b1020;font-size:1.5rem;line-height:1;cursor:pointer}.rank em{font-style:normal;font-weight:700;color:var(--gold);min-width:2ch;text-align:center;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .chips em{font-style:normal;font-weight:700;color:var(--gold);margin-left:.5em}#pt{color:var(--gold);font-size:1.5rem;margin-left:auto}
@@ -56,9 +59,16 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
 <body>
 <main id="wait"><p class="c" style="margin:auto">Connexion…</p></main>
 
-<main id="home" hidden>
+<main id="start" hidden>
   <h1>Buzzers</h1>
-  <p class="c">Le premier qui appuie s'affiche chez tout le monde.</p>
+  <p class="c">À quoi va servir cet appareil ?</p>
+  <button class="btn role" data-role="edit"><b>Je joue</b><span>Ce téléphone devient un buzzer</span></button>
+  <button class="btn role" data-role="host" style="background:#1f6fd1"><b>Je mène le jeu</b><span>Je pose les questions et je donne les points</span></button>
+  <button class="btn role" data-role="show" style="background:#8a1fd1"><b>C'est la TV</b><span>Elle montre le plus rapide, les animations et les scores</span></button>
+</main>
+
+<main id="home" hidden>
+  <div class="top"><b>Ton buzzer</b><button class="link" data-role="">Retour</button></div>
   <label for="nm"><h2>Ton prénom</h2></label>
   <input id="nm" maxlength="14" autocomplete="off" enterkeyhint="go">
   <h2>Ton bruit</h2>
@@ -66,13 +76,10 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   <h2>Ton animation</h2>
   <div class="pick" id="ani"></div>
   <button class="btn" id="go">Prendre mon buzzer</button>
-  <div class="push"></div>
-  <button class="btn alt" data-role="host">Je pose les questions</button>
-  <button class="btn alt" data-role="show">Afficher sur un grand écran</button>
 </main>
 
 <main id="play" hidden>
-  <div class="top"><b id="me"></b><b id="pt"></b><button class="link" data-role="">Changer</button></div>
+  <div class="top"><b id="me"></b><b id="pt"></b><button class="link" data-role="edit">Changer</button></div>
   <p class="off" hidden>Hors ligne, reconnexion…</p>
   <div id="say" aria-live="polite"></div>
   <button id="buz">BUZZ</button>
@@ -80,14 +87,16 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
 </main>
 
 <main id="host" hidden>
-  <div class="top"><b>Tu poses les questions</b><button class="link" data-role="">Quitter</button></div>
+  <div class="top"><b>Tu mènes le jeu</b><button class="link" data-role="">Quitter</button></div>
   <p class="off" hidden>Hors ligne, reconnexion…</p>
   <ol class="order"></ol>
   <div class="duo" id="judge"><button class="btn ok" id="good"></button><button class="btn ko" id="bad">Raté, au suivant</button></div>
   <h2>La bonne réponse vaut</h2>
   <div class="vals" id="vals"></div>
+  <label class="free" for="valx">Autre valeur <input id="valx" type="number" inputmode="numeric" min="1" max="999"></label>
   <button class="btn alt" id="reset">Remettre les buzzers à zéro, sans point</button>
-  <h2>Classement</h2>
+  <h2>Les points</h2>
+  <p>Appuie sur − ou +, ou touche le score pour l'écrire toi-même.</p>
   <ol class="rank"></ol>
   <div class="push"></div>
   <div class="join"><img src="qr-buzzer.svg" alt="QR code pour rejoindre"><p>Pour rejoindre, scannez ce code avec l'appareil photo.</p></div>
@@ -117,7 +126,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   const mem = { get(k) { try { return localStorage.getItem("buz-" + k + suf) || ""; } catch (e) { return ""; } }, set(k, v) { try { localStorage.setItem("buz-" + k + suf, v); } catch (e) {} } };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   const COL = ["#d10a2a", "#1f6fd1", "#1f8a3f", "#c77700", "#8a1fd1", "#0a8f8f", "#d1258c", "#5f6b1a", "#7a4a2a", "#4a55c9"];
-  let id = mem.get("id"), role = Q.has("ecran") ? "show" : Q.has("animateur") ? "host" : mem.get("role"), heard = null, shown = "", since = 0, val = +mem.get("val") || 1;
+  let id = mem.get("id"), role = Q.has("joueur") ? "play" : Q.has("ecran") ? "show" : Q.has("animateur") ? "host" : mem.get("role"), heard = null, shown = "", since = 0, val = +mem.get("val") || 1;
   if (!id) { id = "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); mem.set("id", id); }
 
   const players = () => D().players || {}, round = () => D().round || 1;
@@ -181,8 +190,9 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
     paillettes: ["✨", "Paillettes", () => add(170, (i) => ({ st: 1, c: ["#ffe27a", "#ffb3ec", "#fff", "#b9a4ff", "#8ff0ff"][i % 5], x: R(0, W()), y: R(-0.15, 0.95) * H(), vx: R(-15, 15), vy: R(0.04, 0.16) * H(), s: R(0.012, 0.045) * U(), r: R(-0.3, 0.3), vr: R(-0.6, 0.6), sw: R(4, 16), l: R(1, 2.2), d: R(0, 1.6) }))],
     seisme: ["🌋", "Tremblement", () => { const m = $("main:not([hidden])"); m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); setTimeout(() => m.classList.remove("shake"), 1500); eclat(W() / 2, H(), 60, U() * 1.1, ["#ff7a1a", "#ffd23f", "#d10a2a"], 0); }],
   };
-  function play(a) {
-    if (calm.matches) return; if (!ANI[a]) a = "confettis";
+  function play(a, tv) {
+    if (calm.matches && !tv) return;      // la TV anime toujours, même si Windows a coupé ses effets d'animation
+    if (!ANI[a]) a = "confettis";
     const z = Math.min(2, devicePixelRatio || 1); cv.width = W() * z; cv.height = H() * z; cx.setTransform(z, 0, 0, z, 0, 0); P = []; flash = 0; ANI[a][2](); last = performance.now(); if (!raf) raf = requestAnimationFrame(step);
   }
   function step(now) {
@@ -208,8 +218,8 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   const put = (el, h) => { if (el.h !== h) { el.h = h; el.innerHTML = h; } };
   function render() {
     if (!store.ready) { if (store.denied) $("#wait p").textContent = "Accès refusé par Firebase."; return; }
-    const view = role === "host" || role === "show" ? role : role === "play" && players()[id] ? "play" : "home";
-    for (const v of ["wait", "home", "play", "host", "show"]) $("#" + v).hidden = v !== view;
+    const view = role === "host" || role === "show" ? role : role === "play" && players()[id] ? "play" : role === "play" || role === "edit" ? "home" : "start";
+    for (const v of ["wait", "start", "home", "play", "host", "show"]) $("#" + v).hidden = v !== view;
     all(".off").forEach((e) => (e.hidden = store.online));
     const l = order(), cur = l.find((x) => !x.no), first = cur && cur.k, me = l.find((x) => x.k === id), sec = (x) => "+" + (x / 1000).toFixed(2).replace(".", ",") + " s";
     const lead = view === "play" && first === id, won = !l.length && D().last && D().last.r === round() && players()[D().last.k] ? D().last : null;
@@ -227,8 +237,8 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
     if (view === "host") {
       put($("#host .order"), li || `<li><b>${won ? name(won.k) + " : +" + pl(won.n) : "Personne n'a encore buzzé"}</b></li>`);
       $("#judge").hidden = !first; if (first) $("#good").textContent = "Bonne réponse, +" + pl(val);
-      put($("#vals"), [1, 2, 3, 5].map((n) => `<button data-val="${n}" class="${n === val ? "on" : ""}">${n}</button>`).join(""));
-      put($("#host .rank"), rank().map((k) => `<li style="--k:${col(k)}"><b>${name(k)}</b><button data-pt="-1" data-k="${k}" aria-label="Retirer un point à ${name(k)}">−</button><em>${pts(k)}</em><button data-pt="1" data-k="${k}" aria-label="Ajouter un point à ${name(k)}">+</button></li>`).join("") || "<p>Personne pour l'instant.</p>");
+      put($("#vals"), [1, 2, 3, 5, 10].map((n) => `<button data-val="${n}" class="${n === val ? "on" : ""}">${n}</button>`).join(""));
+      put($("#host .rank"), rank().map((k) => `<li style="--k:${col(k)}"><b>${name(k)}</b><button data-pt="-1" data-k="${k}" aria-label="Retirer un point à ${name(k)}">−</button><input type="number" inputmode="numeric" data-set="${k}" value="${pts(k)}" aria-label="Points de ${name(k)}"><button data-pt="1" data-k="${k}" aria-label="Ajouter un point à ${name(k)}">+</button></li>`).join("") || "<p>Personne pour l'instant.</p>");
     }
     if (view === "show") {
       put($("#show .first"), first ? `<b>${name(first)}</b><p>${l.some((x) => x.no) ? "à toi de répondre" : "a buzzé en premier"}</p>` : won ? `<b>${name(won.k)}</b><p>Bonne réponse, +${pl(won.n)}</p>` : l.length ? "<b>Raté !</b><p>Qui veut tenter sa chance ?</p>" : "<b>Prêts ?</b><p>Le premier qui buzze s'affiche ici.</p>");
@@ -237,7 +247,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
     }
     /* nouveau joueur à répondre : son bruit sur l'animateur et le grand écran (son téléphone sonne déjà à l'appui), son animation partout */
     const key = first ? round() + first : ""; if (heard === null) heard = key;
-    if (heard !== key) { heard = key; if (key && view !== "home") { if (view !== "play") beep(first); else if (lead && me.late) vib([80, 60, 80]); play((players()[first] || {}).a); } }
+    if (heard !== key) { heard = key; if (key && view !== "home" && view !== "start") { if (view !== "play") beep(first); else if (lead && me.late) vib([80, 60, 80]); play((players()[first] || {}).a, view === "show"); } }
   }
 
   function reset() { const n = round(); vib(30); store.set("round", n + 1); store.set("buzz/" + (n - 1), null); store.set("miss/" + (n - 1), null); }
@@ -261,10 +271,13 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   $("#reset").onclick = $("#reset2").onclick = reset;
   $("#good").onclick = () => { const k = lead(); if (!k) return; const n = round(); store.set("pts/" + k, pts(k) + val); store.set("last", { k, n: val, r: n + 1 }); reset(); };
   $("#bad").onclick = () => { const k = lead(); if (k) store.set("miss/" + round() + "/" + k, 1); };
-  $("#vals").onclick = (e) => { const b = e.target.closest("[data-val]"); if (b) { val = +b.dataset.val; mem.set("val", val); render(); } };
+  $("#vals").onclick = (e) => { const b = e.target.closest("[data-val]"); if (b) { val = +b.dataset.val; mem.set("val", val); $("#valx").value = ""; render(); } };
   $("#host .rank").onclick = (e) => { const b = e.target.closest("[data-pt]"); if (b) store.set("pts/" + b.dataset.k, pts(b.dataset.k) + +b.dataset.pt); };
+  $("#valx").oninput = (e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 999) { val = n; mem.set("val", val); render(); } };
+  $("#host .rank").addEventListener("change", (e) => { const k = e.target.dataset.set, n = Math.round(+e.target.value); if (!k) return; if (e.target.value === "" || !isFinite(n)) e.target.value = pts(k); else store.set("pts/" + k, n || null); });
+  $("#host .rank").addEventListener("focusin", (e) => { if (e.target.select) e.target.select(); });
   all("[data-sure]").forEach((b) => { const txt = b.textContent; let t = 0; b.onclick = () => { if (Date.now() - t > 4000) { t = Date.now(); b.textContent = "Appuie encore pour confirmer"; setTimeout(() => (b.textContent = txt), 4000); } else { t = 0; b.textContent = txt; store.set("pts", null); store.set("last", null); if (b.dataset.sure === "clear") store.set("players", null); } }; });
-  document.addEventListener("pointerdown", wake); document.addEventListener("click", wake);
+  document.addEventListener("pointerdown", wake); document.addEventListener("keydown", wake); document.addEventListener("click", wake);
   const hit = () => { if (order().some((x) => x.k === id)) return; wake(); vib(80); beep(id); store.set("buzz/" + round() + "/" + id, { ".sv": "timestamp" }); render(); };
   $("#buz").addEventListener("pointerdown", (e) => { e.preventDefault(); hit(); }); $("#buz").addEventListener("click", hit);
   addEventListener("keydown", (e) => { if (e.code === "Space" && !$("#play").hidden && !e.repeat) { e.preventDefault(); hit(); } });
