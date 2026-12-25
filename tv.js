@@ -93,8 +93,8 @@ const TV = (() => {
 
   const V = {
     lobby() {
-      const n = pids().length, qr = /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "");
-      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">${["Zéro", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix", "Onze", "Douze"][GAMES.length] || GAMES.length} épreuves. Un Krampus. Une seule personne aura le droit de reprendre du dessert.</p>
+      const n = pids().length, qr = !ESSAI && /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "") + (ESSAI ? "/?salle=essai" : "");
+      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">${["Zéro", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix", "Onze", "Douze", "Treize"][GAMES.length] || GAMES.length} épreuves. Un Krampus. Une seule personne aura le droit de reprendre du dessert.</p>
         <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div></div></div>`;
     },
     intro(st) {
@@ -194,6 +194,26 @@ const TV = (() => {
       const hot = Object.entries(st.d.serie || {}).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
       return `<div class="ask"><p class="q sm">${esc(c.q)}</p><p class="verdict ${c.v ? "v" : "f"}">${c.v ? "Vrai" : "Faux"}</p><p class="lead">${esc(c.x)}</p><div class="camps">${camp("1", "Vrai")}${camp("0", "Faux")}</div>${hot.length ? `<p class="serie">En série : ${hot.map(([id, n]) => `${esc(pname(id))} ×${n}`).join(", ")}</p>` : ""}</div>`;
     },
+    pref(st) {
+      const c = st.d.deck[st.i], v = st.d.votes || {}, rev = st.ph === "reveal";
+      const side = (k) => { const l = Object.keys(v).filter((id) => v[id][0] === k); return `<div class="side s${k} ${rev && st.d.maj === k ? "good" : ""}"><b>${esc(c[k])}</b>${rev ? `<span class="vs">${l.map(pface).join("") || "<small>Personne</small>"}</span>` : ""}</div>`; };
+      const ok = Object.keys(st.d.won || {});
+      return `<div class="ask"><p class="lead">${rev ? (st.d.maj === "=" ? "Égalité parfaite" : "La majorité a tranché") : "Tu préfères…"}</p><div class="duel">${side("0")}<i>ou</i>${side("1")}</div><p class="lead">${rev ? (st.d.maj === "=" ? "1 point pour tous ceux qui ont répondu." : ok.length ? "Bien deviné : " + ok.map((id) => esc(pname(id))).join(", ") : "Personne ne l'avait deviné.") : "Fais ton choix, puis devine celui de la majorité."}</p></div>`;
+    },
+    coffre(st) {
+      if (st.ph === "chest") {
+        const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && box[id]).sort((a, b) => box[b].v - box[a].v);
+        return `<div class="ask"><p class="lead" id="chlead">Le coffre va s'ouvrir</p><p class="huge" id="chest"></p><div class="order est">${l.map((id) => `<div>${pface(id)}<b>${esc(pname(id))}</b><span>${chest(box[id].v)}</span></div>`).join("") || `<p class="lead">Personne n'est encore parti.</p>`}</div></div>`;
+      }
+      return `<div class="ask"><div class="big-face hot"><i class="face"><img src="krampus.webp" alt=""></i></div><p class="q">Le coffre se ferme à ${chest(st.d.shut)} point${chest(st.d.shut) > 1 ? "s" : ""} !</p><div class="order est">${(st.d.list || []).map((x, i) => `<div style="--i:${i}" class="${x.v ? "" : "rate"}">${pface(x.id)}<b>${esc(pname(x.id))}</b>${x.v ? `<em>${plus(x.v)}</em>` : "<span>0</span>"}</div>`).join("")}</div></div>`;
+    },
+    mise(st) {
+      const d = st.d, li = (rev) => `<ul class="opts ${rev ? "rev" : ""}">${d.r.map((t, i) => `<li style="--i:${rev ? 0 : i}" class="${rev ? (String(i) === d.good ? "true" : "off") : ""}"><span>${esc(t)}</span>${rev ? `<span class="vs">${Object.keys(d.votes || {}).filter((id) => d.votes[id] === String(i)).map(pface).join("")}</span>` : ""}</li>`).join("")}</ul>`;
+      if (st.ph === "bet") return `<div class="ask"><p class="lead">Une seule question. Son thème :</p><p class="q">${esc(d.t)}</p><p class="lead">Combien de tes points es-tu prêt à risquer ? Mise en secret sur ton téléphone.</p></div>`;
+      if (st.ph === "answer") return `<div class="ask"><p class="q sm">${esc(d.q)}</p>${li()}</div>`;
+      const l = (st.pl || []).filter((id) => players()[id]).sort((a, b) => ((d.won || {})[b] || 0) - ((d.won || {})[a] || 0));
+      return `<div class="ask"><p class="q sm">${esc(d.q)}</p>${li(true)}${d.x ? `<p class="lead">${esc(d.x)}</p>` : ""}<div class="order est">${l.map((id, i) => `<div style="--i:${i + 6}">${pface(id)}<b>${esc(pname(id))}</b>${gain(d.won, id) || "<span>0</span>"}</div>`).join("")}</div></div>`;
+    },
     mime(st) {
       if (st.ph === "ready") return `<div class="ask"><div class="big-face">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}, viens devant la TV.</p><p class="lead">Lance le chrono depuis ton téléphone quand tu es en place.</p></div>`;
       const l = (st.d.log || "").split("|").filter(Boolean).map((x) => x.split("~"));
@@ -202,9 +222,8 @@ const TV = (() => {
       return `<div class="ask"><p class="q">${l.length} mot${l.length > 1 ? "s" : ""} trouvé${l.length > 1 ? "s" : ""} avec ${esc(pname(st.d.who))}</p>${list}</div>`;
     },
     bombe(st) {
-      const th = st.d.deck[st.i];
-      if (st.ph === "arm") return `<div class="ask"><p class="lead">Citez…</p><p class="q">${esc(th)}</p><p class="lead">La bûche commence chez ${esc(pname(st.d.who))}.</p></div>`;
-      if (st.ph === "tick") return `<div class="ask"><p class="q sm">Citez ${esc(th)}</p><div class="bomb"><div class="big-face hot">${pface(st.d.who)}</div></div><p class="q">${esc(pname(st.d.who))} !</p></div>`;
+      if (st.ph === "arm") return `<div class="ask"><p class="lead">La bûche commence chez</p><div class="big-face">${pface(st.d.who)}</div><p class="q">${esc(pname(st.d.who))}</p><p class="lead">Refilez-la dès qu'elle arrive chez vous.</p></div>`;
+      if (st.ph === "tick") return `<div class="ask"><div class="bomb"><div class="big-face hot">${pface(st.d.who)}</div></div><p class="q">${esc(pname(st.d.who))} !</p></div>`;
       return `<div class="ask"><div class="big-face dead">${pface(st.d.who)}</div><p class="q">BOUM. La crème au beurre est pour ${esc(pname(st.d.who))}.</p></div>`;
     },
   };
@@ -246,16 +265,21 @@ const TV = (() => {
       clearTimeout(render.t); render.t = setTimeout(() => ($("#fx").innerHTML = ""), 6000);
     }
   }
-  let prev = "";
+  let prev = "", lastCh = "";
   function sound(st) {
-    const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act") S.pop(); return; } prev = k;
-    ({ stop: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "blind" ? () => {} : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
+    const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act" || st.ph === "chest") S.pop(); return; } prev = k;
+    ({ stop: () => {}, chest: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "coffre" ? S.boom : st.g === "blind" ? () => {} : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {
     const st = Engine.st, z = $("#zimg"); if (z) z.style.transform = `scale(${st.g === "zoom" ? zoomScale(st) : 1})`;
     music(st);
     const pk = $("#pclk");
     if (pk && st.ph === "stop" && !st.paused) { const e = store.now() - st.d.t0 - 3000, v = e < 0 ? String(Math.max(1, Math.ceil(-e / 1000))) : "Comptez dans votre tête…"; if (pk.textContent !== v) { pk.textContent = v; e < 0 ? S.tick() : S.go(); } }
+    const ch = $("#chest");
+    if (ch && st.ph === "chest" && !st.paused) {
+      const e = store.now() - st.d.t0 - 3000, shut = e >= st.d.shut, v = e < 0 ? String(Math.max(1, Math.ceil(-e / 1000))) : shut ? "CLAC" : String(chest(e)), k = (e < 0 ? "a" : "b") + v;
+      if (ch.textContent !== v || ch.dataset.k !== k) { ch.dataset.k = k; ch.textContent = v; ch.className = "huge" + (e < 0 ? " attend" : shut ? " late" : " gold"); $("#chlead").textContent = e < 0 ? "Le coffre va s'ouvrir" : shut ? "Trop tard !" : "Dans le coffre"; if (lastCh !== k + st.key) { lastCh = k + st.key; e < 0 ? S.tick() : shut ? S.buzz() : S.col(Math.min(3, Math.floor((chest(e) - 1) / 3))); } }
+    }
     const dd = $("#dodo");
     if (dd && st.ph === "kplay" && !st.paused) { const [z] = napping(st.d.plan, store.now() - st.d.t0), v = z ? "Chut… il dort" : "IL REGARDE !"; if ($("#dodot").textContent !== v) { $("#dodot").textContent = v; dd.className = "dodo" + (z ? "" : " woke"); if (!z) S.buzz(); } }
     const pd = $("#pads");

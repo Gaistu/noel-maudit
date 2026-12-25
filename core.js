@@ -1,7 +1,9 @@
 /* Outils communs aux trois écrans (TV, joueur, maître du jeu) */
 const SV = { ".sv": "timestamp" };
 const Q = new URLSearchParams(location.search);
-const SUF = Q.get("u") ? "-" + Q.get("u") : "";           // ?u=nom : identité séparée, pour tester sur un seul ordinateur
+const ESSAI = Q.get("salle") === "essai";                  // ?salle=essai : partie séparée pour tester, sans toucher à la vraie
+if (ESSAI) { CONFIG.room += "-essai"; document.documentElement.classList.add("essai"); }
+const SUF = (ESSAI ? "-essai" : "") + (Q.get("u") ? "-" + Q.get("u") : "");           // ?u=nom : identité séparée, pour tester sur un seul ordinateur
 const mem = {
   get: (k) => { try { return localStorage.getItem("nm3-" + k + SUF); } catch (e) { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem("nm3-" + k + SUF) : localStorage.setItem("nm3-" + k + SUF, v); } catch (e) {} },
@@ -22,8 +24,8 @@ const pname = (id) => (players()[id] ? players()[id].name : "Parti");
 const persona = (id) => PERSONAS.find((p) => p.id === id);
 const face = (perId) => { const p = persona(perId); return !p ? `<span class="emo unk">?</span>` : p.art ? `<img src="a-${p.id}.webp" alt="" draggable="false">` : `<span class="emo">${p.emoji}</span>`; };
 const pface = (id) => `<i class="face">${players()[id] ? face(players()[id].persona) : ""}</i>`;
-const game = (id) => GAMES.find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
-const attack = (st) => ATTACKS.find((a) => a.id === (st.d || {}).a);
+const game = (id) => GAMES.concat(RETIRED).find((g) => g.id === id) || { kr: { id: "kr", name: "Le Krampus attaque" }, tir: { id: "tir", name: "Le tirage au sort" } }[id];
+const attack = (st) => ATTACKS.concat(RETIRED_KR).find((a) => a.id === (st.d || {}).a);
 /* mini classement des défis du Krampus, séparé du score : mini/{défi}/{joueur} */
 function miniRank() {
   const t = {}; for (const id of pids()) t[id] = 0;
@@ -33,9 +35,12 @@ function miniRank() {
 }
 /* « Chut, il dort » : le Krampus dort-il à l'instant e (ms) ? renvoie [dort, depuis combien de temps] */
 const napping = (plan, e) => { let t = 0, s = true; for (const x of String(plan).split(",").map(Number)) { if (e < t + x) return [s, e - t]; t += x; s = !s; } return [true, 9999]; };
-const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop"];      // phases où l'on attend les téléphones
+const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop", "chest", "bet"];      // phases où l'on attend les téléphones
 const inputs = (key) => (DATA().in || {})[key] || {};
 
+/* Coffre du Krampus : points affichés après e ms · La Dernière Mise : de quoi miser */
+const chest = (e) => Math.min(10, 1 + Math.floor(Math.max(0, e) / 2200));
+const bank = (id) => Math.max(5, totals()[id] || 0);
 /* points : pts/{clé}/{joueur} = nombre */
 function totals(prefix) {
   const t = {}; for (const id of pids()) t[id] = 0;

@@ -74,7 +74,7 @@ const Engine = (() => {
         const order = st.d.order, k = st.d.k;
         if (k >= order.length) return over();
         const who = order[k], good = st.d.sub[who];
-        const opts = shuffle([good].concat(shuffle(CONTENT.dessin.filter((s) => s !== good)).slice(0, 3)));
+        const opts = shuffle([good].concat(shuffle(CONTENT.proches[good] || CONTENT.dessin.filter((s) => s !== good)).slice(0, 3)));
         go("guess", 30, { who, opts, votes: null, won: null });
       },
       next(st) {
@@ -269,6 +269,45 @@ const Engine = (() => {
         } else nextRound(() => go("vote", game("vf").secs, { votes: null, won: null }));
       },
     },
+    /* ---------- Tu préfères ? ---------- (v = « mon choix » + « choix deviné », par exemple "01") */
+    pref: {
+      begin() { go("vote", game("pref").secs, { deck: pick("pref", CONTENT.pref, game("pref").rounds) }); },
+      next(st) {
+        if (st.ph === "vote") {
+          const m = {}, votes = {}, n = [0, 0];
+          for (const id of here(st)) { const v = val(st, id); if (/^[01][01]$/.test(v)) { votes[id] = v; n[+v[0]]++; } }
+          const maj = n[0] > n[1] ? "0" : n[1] > n[0] ? "1" : "=";
+          for (const id in votes) m[id] = maj === "=" ? 1 : votes[id][1] === maj ? 2 : 0;
+          go("reveal", 14, { votes, maj, won: award(m) });
+        } else nextRound(() => go("vote", game("pref").secs, { votes: null, maj: null, won: null }));
+      },
+    },
+    /* ---------- Le Coffre du Krampus ---------- (v = moment de l'appui, en ms après l'ouverture) */
+    coffre: {
+      begin() { this.start({ deck: Array(game("coffre").rounds).fill("x") }); },
+      start(d) { const boom = 3500 + Math.round(Math.random() * 19500); go("chest", 3 + boom / 1000, Object.assign(d, { t0: Math.round(store.now()), shut: boom, nc: 1, list: null, won: null })); },
+      next(st) {
+        if (st.ph === "chest") {
+          const e = store.now() - st.d.t0 - 3000, left = here(st).some((id) => !inputs(st.key)[id]), shut = left ? Math.max(0, Math.min(st.d.shut, e)) : st.d.shut, m = {};      // fermé plus tôt par le maître du jeu
+          const list = here(st).map((id) => { const v = val(st, id), ok = typeof v === "number" && v <= shut; if (ok) m[id] = chest(v); return { id, v: ok ? m[id] : 0 }; }).sort((a, b) => b.v - a.v);
+          go("reveal", 0, { nc: null, shut, list, won: award(m) });
+        } else nextRound(() => this.start({}));
+      },
+    },
+    /* ---------- La Dernière Mise ---------- */
+    mise: {
+      begin() { const q = pick("mise", CONTENT.mise, 1)[0], r = shuffle(q.r); go("bet", game("mise").bet, { q: q.q, t: q.t, x: q.x, r, good: String(r.indexOf(q.r[0])) }); },
+      next(st) {
+        if (st.ph === "bet") {
+          const bets = {}; for (const id of here(st)) bets[id] = Math.max(0, Math.min(bank(id), Math.round(+val(st, id) || 0)));
+          go("answer", game("mise").secs, { bets });
+        } else if (st.ph === "answer") {
+          const m = {}, votes = {}, t = totals();
+          for (const id of here(st)) { const v = val(st, id), b = st.d.bets[id] || 0; if (v != null) votes[id] = v; m[id] = v === st.d.good ? b : -Math.min(b, Math.max(0, t[id])); }
+          go("reveal", 0, { votes, won: award(m) });
+        } else over();
+      },
+    },
     /* ---------- Mime express ---------- */
     mime: {
       begin() { const pl = shuffle(here(cur)); go("ready", 0, this.turn({ deck: pl }, 0)); },
@@ -289,7 +328,7 @@ const Engine = (() => {
     },
     /* ---------- La Bûche piégée ---------- */
     bombe: {
-      begin() { this.arm({ deck: pick("bombe", CONTENT.bombe, game("bombe").rounds) }); },
+      begin() { this.arm({ deck: Array(game("bombe").rounds).fill("x") }); },
       arm(d) { go("arm", 6, Object.assign(d, { who: shuffle(here(cur))[0], prev: null, won: null })); },
       done: () => null,
       tick(st) {
@@ -303,14 +342,13 @@ const Engine = (() => {
         put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { who, prev: st.d.who, since: Math.round(store.now()) }) }));
       },
       next(st) {
-        if (st.ph === "arm") { const t = Math.round(store.now()); go("tick", 0, { t0: t, since: t, boom: t + 22000 + Math.round(Math.random() * 30000) }); }
+        if (st.ph === "arm") { const t = Math.round(store.now()); go("tick", 0, { t0: t, since: t, boom: t + 40000 + Math.round(Math.random() * 35000) }); }
         else if (st.ph === "tick") { cur.d.boom = 0; this.tick(cur); }
         else nextRound(() => this.arm({}));
       },
       cmd(st, type, arg, from) {
         if (st.ph !== "tick" || st.paused) return;
-        if (type === "give" && from === st.d.who && store.now() - st.d.since > 900) this.give(st, null);
-        if (type === "back" && players()[st.d.prev]) this.give(st, st.d.prev);
+        if (type === "give" && from === st.d.who && store.now() - st.d.since > 250) this.give(st, null);
       },
     },
   };
@@ -331,7 +369,7 @@ const Engine = (() => {
     },
     grace: 2600,
     open(id) {
-      const a = ATTACKS.find((x) => x.id === id) || pick("kr", ATTACKS, 1)[0], run = "kr" + uid();
+      const a = ATTACKS.find((x) => x.id === id) || pick("kr2", ATTACKS, 1)[0], run = "kr" + uid();
       dress(); store.set("in", null);
       cur = { g: "kr", run, i: 0, pl: pids(), d: { a: a.id } }; go("kintro", 11);
     },
@@ -389,7 +427,7 @@ const Engine = (() => {
     const st = cur || {}, mj = c.from === "mj", G = E[st.g];
     if (mj) switch (c.type) {
       case "open": {
-        if (!game(c.arg) || pids().length < 1) return;
+        if (!GAMES.some((g) => g.id === c.arg) || pids().length < 1) return;
         const run = c.arg + uid(); dress(); store.set("in", null); store.set("played/" + c.arg, true);
         return put({ g: c.arg, run, ph: "intro", i: 0, ends: 0, key: run + "_intro", pl: pids(), d: { x: 1 } });
       }
@@ -409,8 +447,11 @@ const Engine = (() => {
   }
 
   function voters(st) { const G = E[st.g]; return G && G.voters && ["guess", "repeat"].includes(st.ph) ? G.voters(st) : here(st); }
+  let beatAt = 0;
+  const beat = () => { beatAt = Date.now(); store.set("hb", SV); };                     // signe de vie, lu par le téléphone du maître du jeu
   function tick() {
     if (!active || !store.ready) return;
+    if (Date.now() - beatAt > 5000) beat();
     if (DATA().engine && DATA().engine !== me) { active = false; if (api.lost) api.lost(); return; }
     for (const [id, c] of Object.entries(DATA().cmds || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       if (seen.has(id)) continue; seen.add(id);
@@ -430,7 +471,9 @@ const Engine = (() => {
     voters,
     find: async () => null,                                // fourni par la TV : cherche un extrait
     mute: (u) => E.blind.mute(u),
-    start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st || cur.ph === "final" || !pids().length) put({ ph: "lobby", d: { x: 1 } });      /* jamais de reprise sur un ancien podium ou une partie vide */ setInterval(tick, 120); },
+    start() { active = true; cur = DATA().st || { ph: "lobby", d: { x: 1 } }; store.set("engine", me); for (const id in DATA().cmds || {}) { seen.add(id); store.set("cmds/" + id, null); } if (!DATA().st || cur.ph === "final" || !pids().length) put({ ph: "lobby", d: { x: 1 } });      /* jamais de reprise sur un ancien podium ou une partie vide */ beat();
+      /* horloge dans un « worker » : le jeu continue même si l'onglet de la TV passe à l'arrière-plan */
+      try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),120)"], { type: "text/javascript" }))); w.onmessage = tick; w.onerror = () => setInterval(tick, 120); } catch (e) { setInterval(tick, 120); } },
     films(list) { films = list; if (active) store.set("films", list.length); },
   };
   return api;

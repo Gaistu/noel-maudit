@@ -151,3 +151,16 @@ mark{background:none;color:var(--gold)}
 .kpad,.pen button,.buzzer,.phone .pads button{-webkit-touch-callout:none}
 .krmini{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:calc(1*var(--u)) calc(1.6*var(--u));display:grid;gap:calc(.6*var(--u))}.krmini h2{font-size:calc(2*var(--u));color:var(--mut)}.krmini p{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em 1.4em;font-size:calc(1.6*var(--u))}.krmini b{color:var(--gold)}.rest.kro{color:var(--gold)}
 .krrev .krmini{width:100%}.krrev .krmini p{font-size:calc(1.8*var(--u))}
+.alerte{background:#5c1020;border:2px solid #ff4560;border-radius:4px;padding:12px 14px;color:#fff}
+
+/* salle d'essai : rappel visible sur tous les écrans */
+.essai body::after{content:"Salle d'essai";position:fixed;left:50%;bottom:0;transform:translateX(-50%);padding:3px 12px;font:700 13px/1.2 system-ui,sans-serif;color:#12060f;background:#ffd23f;border-radius:8px 8px 0 0;z-index:99;pointer-events:none}
+
+/* Tu préfères ? · Coffre du Krampus · Dernière Mise */
+.duel{display:grid;grid-template-columns:1fr auto 1fr;gap:calc(2*var(--u));align-items:stretch;width:calc(84*var(--u))}.duel>i{align-self:center;font:400 calc(3*var(--u)) var(--title);color:var(--mut)}
+.side{border:3px solid transparent;border-radius:6px;padding:calc(2.4*var(--u));display:grid;align-content:center;justify-items:center;gap:calc(1.6*var(--u));min-height:calc(19*var(--u));text-align:center}.side b{font:400 calc(3.1*var(--u))/1.2 var(--title);text-wrap:balance}.side .vs{font-size:calc(2.2*var(--u));flex-wrap:wrap;justify-content:center}
+.s0,.p0{background:#7a1029}.s1,.p1{background:#1d3f6e}.side.good{border-color:var(--gold);box-shadow:0 0 calc(3*var(--u)) #e8c15a66}
+.duo2 button{font-size:1.8rem;line-height:1.2;padding:16px;text-wrap:balance}.duo2.deux button{border:4px dashed var(--gold)}
+.huge.gold{color:var(--gold)}.huge.attend{color:var(--mut)}.order .rate{opacity:.45}.order em{font-style:normal;color:var(--green);font:400 calc(2.6*var(--u)) var(--title)}.order em.neg{color:#ff4560}
+.kpad.coffre{font-size:3.2rem;line-height:1.15}.kpad.coffre.go{background:#a87710}.kpad.coffre.attend{background:#3a1c2e}.bets button{min-height:62px}.bets button:last-child{border-color:var(--blood)}
+.tv #app{grid-template-columns:minmax(0,1fr)}

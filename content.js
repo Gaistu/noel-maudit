@@ -15,18 +15,12 @@ const PERSONAS = [
 
 /* ordre du menu · icon = image i1 à i8 · rounds = nombre de tours */
 const GAMES = [
-  { id: "faux", icon: "i1", name: "Le Faussaire", time: "8 min", rounds: 3,
-    rules: ["La TV affiche une histoire vraie, avec un trou.", "Invente une fausse réponse crédible sur ton téléphone.", "Retrouve ensuite la vraie parmi les mensonges."],
-    score: "Vraie réponse trouvée : 2 points. Chaque joueur piégé par ton mensonge : 1 point." },
   { id: "dessin", icon: "i2", name: "Dessin maudit", time: "7 min", rounds: 1, draw: 90,
-    rules: ["Chacun reçoit un sujet absurde, rien que pour lui.", "Dessine-le au doigt, sans écrire de mots.", "Les dessins passent à la TV : retrouve le vrai sujet."],
+    rules: ["Chacun reçoit un sujet absurde, rien que pour lui.", "Dessine-le au doigt, sans écrire de mots.", "Les dessins passent à la TV : retrouve le vrai sujet parmi des pièges très proches."],
     score: "Sujet trouvé : 2 points, et 1 de plus pour le premier. L'artiste gagne 1 point par joueur qui trouve, 3 au maximum." },
   { id: "qui", icon: "i3", name: "Qui de nous… ?", time: "4 min", rounds: 6,
     rules: ["La TV pose une question, comme « Qui s'endormira en premier ce soir ? »", "Sur ton téléphone, vote en secret pour l'un des joueurs autour de la table.", "Celui qui reçoit le plus de voix est désigné. Tu marques si tu avais voté pour lui."],
     score: "Il n'y a pas de bonne réponse : devine ce que les autres vont voter. Voter comme la majorité : 2 points." },
-  { id: "impo", icon: "i4", name: "L'Imposteur du réveillon", time: "8 min", rounds: 2,
-    rules: ["Tout le monde reçoit le même mot secret, sauf l'imposteur.", "Chacun donne un indice d'un seul mot, à voix haute, sur deux tours.", "Puis on vote pour démasquer l'intrus."],
-    score: "Imposteur démasqué : 2 points pour ceux qui ont voté juste. Imposteur qui s'échappe : 4 points pour lui. S'il est pris mais devine le mot : 2 points." },
   { id: "zoom", icon: "i5", name: "Zoom maudit", time: "8 min", rounds: 8,
     rules: ["Un objet du quotidien apparaît, tellement zoomé qu'il est méconnaissable.", "L'image se dévoile peu à peu.", "Buzze dès que tu l'as reconnu, puis dis ce que c'est à voix haute."],
     score: "De 5 points au tout début à 2 points à la fin. Mauvaise réponse : tu es bloqué jusqu'à l'image suivante." },
@@ -48,9 +42,35 @@ const GAMES = [
   { id: "mime", icon: "i7", name: "Mime express", time: "10 min", rounds: 1, act: 60,
     rules: ["Chacun son tour devant la TV.", "Le mot apparaît sur ton téléphone : mime-le, sans un son.", "Les autres crient leurs réponses. Enchaîne le plus de mots possible en 60 secondes."],
     score: "Celui qui trouve : 2 points. Celui qui mime : 1 point par mot trouvé." },
-  { id: "bombe", icon: "i8", name: "La Bûche piégée", time: "5 min", rounds: 5,
-    rules: ["Une bûche explosive passe de téléphone en téléphone.", "Si tu l'as, réponds au thème à voix haute, puis refile-la.", "Interdit de répéter une réponse. Personne ne sait quand ça explose."],
+  { id: "bombe", icon: "i8", name: "La Bûche piégée", time: "6 min", rounds: 5,
+    rules: ["Une bûche explosive passe de téléphone en téléphone.", "Si elle arrive chez toi, appuie vite pour la refiler à quelqu'un d'autre.", "La mèche dure entre 40 et 75 secondes. Personne ne sait quand ça explose."],
     score: "Explosion dans tes mains : 2 points de moins. Tous les autres : 1 point." },
+  { id: "pref", icon: "i13", name: "Tu préfères ?", time: "6 min", rounds: 8, secs: 35,
+    rules: ["La TV propose deux choix horribles.", "Choisis d'abord, en secret, celui que toi tu préfères.", "Devine ensuite lequel la majorité du groupe a choisi."],
+    score: "Majorité devinée : 2 points. En cas d'égalité : 1 point pour tous ceux qui ont répondu." },
+  { id: "coffre", icon: "i14", name: "Le Coffre du Krampus", time: "3 min", rounds: 5,
+    rules: ["Le coffre s'ouvre à 1 point, et le chiffre monte, jusqu'à 10.", "Appuie sur « Je prends » quand tu veux : tu gagnes le chiffre affiché.", "Le Krampus peut refermer le coffre à tout moment. Trop tard, tu ne gagnes rien."],
+    score: "De 1 à 10 points par coffre. Tu ne perds jamais les points que tu as déjà." },
+  { id: "mise", icon: "i15", name: "La Dernière Mise", time: "2 min", rounds: 1, bet: 45, secs: 30,
+    rules: ["À garder pour la toute fin. La TV annonce seulement le thème de la question.", "Mise en secret une partie de tes points, ou tout.", "La question tombe. Bonne réponse, tu gagnes ta mise. Mauvaise réponse, tu la perds."],
+    score: "Moins de 5 points ? Tu peux quand même en miser 5, et ton score ne passera pas sous zéro." },
+];
+
+/* Épreuves et défis retirés : ils ne sont plus proposés, mais une partie commencée avec eux reste lisible.
+   Pour en remettre un, déplacer sa ligne dans GAMES ou dans ATTACKS. */
+const RETIRED = [
+  { id: "faux", icon: "i1", name: "Le Faussaire", time: "8 min", rounds: 3,
+    rules: ["La TV affiche une histoire vraie, avec un trou.", "Invente une fausse réponse crédible sur ton téléphone.", "Retrouve ensuite la vraie parmi les mensonges."],
+    score: "Vraie réponse trouvée : 2 points. Chaque joueur piégé par ton mensonge : 1 point." },
+  { id: "impo", icon: "i4", name: "L'Imposteur du réveillon", time: "8 min", rounds: 2,
+    rules: ["Tout le monde reçoit le même mot secret, sauf l'imposteur.", "Chacun donne un indice d'un seul mot, à voix haute, sur deux tours.", "Puis on vote pour démasquer l'intrus."],
+    score: "Imposteur démasqué : 2 points pour ceux qui ont voté juste. Imposteur qui s'échappe : 4 points pour lui. S'il est pris mais devine le mot : 2 points." },
+];
+const RETIRED_KR = [
+  { id: "pet", name: "Qui a pété ?", rule: "Ça sent bizarre ici. Vote pour le coupable. Ceux qui accusent comme la majorité gagnent.", secs: 20 },
+  { id: "dort", name: "Chut, il dort", rule: "Garde le doigt appuyé pour voler ses cadeaux. Dès que le Krampus ouvre un œil, lâche tout !", secs: 24 },
+  { id: "dit", name: "Krampus a dit", rule: "Tape seulement si c'est le Krampus qui le dit. Si c'est quelqu'un d'autre, ne touche à rien !", secs: 17 },
+  { id: "ordre", name: "Les Ordres idiots", rule: "Posez vos téléphones et regardez la TV. Le Krampus donne un ordre, et les plus rapides à obéir gagnent.", secs: 0 },
 ];
 
 /* ---------- LE KRAMPUS : défis éclair entre les épreuves ----------
@@ -63,11 +83,7 @@ const ATTACKS = [
     pairs: [["🎅", "🤶"], ["🎄", "🌲"], ["🦌", "🐂"], ["🎃", "🍊"], ["🧟‍♂️", "🧟‍♀️"], ["🌕", "🌝"], ["⛄", "☃️"], ["🔔", "🛎️"], ["🐺", "🦊"], ["💀", "👻"]] },
   { id: "compte", name: "La Hotte", rule: "Compte les cadeaux volés qui passent à la TV. Ils disparaissent au bout de 5 secondes.", secs: 22 },
   { id: "chrono", name: "Les Dix Secondes", rule: "Appuie sur Départ, compte dans ta tête, puis arrête-toi à exactement 10 secondes.", secs: 24 },
-  { id: "pet", name: "Qui a pété ?", rule: "Ça sent bizarre ici. Vote pour le coupable. Ceux qui accusent comme la majorité gagnent.", secs: 20 },
   { id: "dinde", name: "La Dinde en fuite", rule: "Une dinde s'échappe sur ton téléphone. Attrape-la 10 fois, le plus vite possible.", secs: 25 },
-  { id: "dort", name: "Chut, il dort", rule: "Garde le doigt appuyé pour voler ses cadeaux. Dès que le Krampus ouvre un œil, lâche tout !", secs: 24 },
-  { id: "dit", name: "Krampus a dit", rule: "Tape seulement si c'est le Krampus qui le dit. Si c'est quelqu'un d'autre, ne touche à rien !", secs: 17 },
-  { id: "ordre", name: "Les Ordres idiots", rule: "Posez vos téléphones et regardez la TV. Le Krampus donne un ordre, et les plus rapides à obéir gagnent.", secs: 0 },
 ];
 
 /* Les Ordres idiots : les plus rapides gagnent, c'est le maître du jeu qui juge */
@@ -76,6 +92,62 @@ const ORDERS = ["Fais des bois de renne avec tes mains", "Touche quelque chose d
   "Fais le fantôme, avec le bruit", "Tope dans la main de deux personnes"];
 
 const CONTENT = {
+  // Tu préfères ? : deux choix
+  pref: [
+    ["Avoir des guirlandes à la place des cheveux", "Avoir une boule de Noël à la place du nez"],
+    ["Manger de la bûche à tous les repas pendant un an", "Ne plus jamais manger de dessert"],
+    ["Dormir une nuit dans une crypte", "Dormir une nuit chez ta belle-famille, dans le lit parental"],
+    ["Sentir la dinde en permanence", "Sentir le sapin moisi en permanence"],
+    ["Chanter tout ce que tu dis", "Danser dès que quelqu'un parle"],
+    ["Rire à tous les enterrements", "Pleurer à tous les anniversaires"],
+    ["Être poursuivi par une oie géante", "Être poursuivi par cent petits lutins"],
+    ["Porter un costume de renne au travail pendant un mois", "Porter des moufles pendant un an"],
+    ["Que ta famille lise tous tes messages", "Que tes collègues voient toutes tes photos"],
+    ["Avoir la voix du Père Noël", "Avoir le rire d'une sorcière"],
+    ["Embrasser un crapaud", "Lécher une poignée de porte"],
+    ["Partager ta chambre avec un fantôme bavard", "Partager ta chambre avec un zombie qui ronfle"],
+    ["Avoir toujours froid aux pieds", "Avoir toujours une chaussette mouillée"],
+    ["Recevoir un cadeau nul chaque jour", "Ne plus jamais recevoir de cadeau"],
+    ["Faire la vaisselle de tous les réveillons", "Faire un discours à tous les réveillons"],
+    ["Connaître la date de ta mort", "Connaître la cause de ta mort"],
+    ["Manger une huître tiède", "Boire un verre de sauce de dinde"],
+    ["Être coincé dans une cheminée pendant une heure", "Être coincé dans un ascenseur avec ton ex pendant une heure"],
+    ["Te battre contre un bonhomme de neige géant", "Te battre contre dix dindes enragées"],
+    ["Ne plus pouvoir mentir", "Ne plus jamais savoir quand on te ment"],
+    ["Avoir des dents en pain d'épices", "Avoir des doigts en sucre d'orge"],
+    ["Écouter « Petit Papa Noël » en boucle pendant une semaine", "Ne plus écouter de musique pendant un an"],
+    ["Passer Noël avec le Krampus", "Passer Noël avec ton patron"],
+    ["Éternuer des paillettes", "Transpirer du vin chaud"],
+    ["Perdre ton téléphone pour toujours", "Perdre un orteil"],
+    ["Vivre dans un film d'horreur", "Vivre dans un téléfilm de Noël"],
+    ["Avoir un tatouage raté sur le front", "Porter une fausse barbe toute ta vie"],
+    ["Marcher sur une brique de jeu pieds nus chaque matin", "Te cogner le petit orteil chaque soir"],
+    ["Parler toutes les langues", "Parler avec les animaux"],
+    ["Être invisible, mais seulement tout nu", "Voler, mais seulement à un mètre du sol"],
+    ["Que ton miroir te critique chaque matin", "Que ton frigo te juge chaque nuit"],
+    ["Avoir un sosie maléfique", "Avoir un jumeau qui réussit mieux que toi"],
+  ],
+
+  // La Dernière Mise : t = thème annoncé avant de miser, q = question, r = réponses (la première est la bonne, la TV les mélange), x = explication
+  mise: [
+    { t: "La musique de Noël", q: "Quelle chanson est le single le plus vendu au monde, selon le Guinness ?", r: ["White Christmas, de Bing Crosby", "Petit Papa Noël, de Tino Rossi", "Last Christmas, de Wham!", "All I Want for Christmas Is You, de Mariah Carey"], x: "" },
+    { t: "L'espace", q: "Quelle est la planète la plus chaude du système solaire ?", r: ["Vénus", "Mercure", "Mars", "Jupiter"], x: "Son atmosphère très épaisse piège la chaleur, alors que Mercure est plus près du Soleil." },
+    { t: "Les animaux", q: "Quel animal fait des crottes en forme de cube ?", r: ["Le wombat", "Le koala", "Le castor", "Le lama"], x: "C'est son intestin qui leur donne cette forme." },
+    { t: "La géographie", q: "Quel pays possède le plus de fuseaux horaires ?", r: ["La France", "La Russie", "Les États-Unis", "Le Royaume-Uni"], x: "Douze, grâce à ses territoires d'outre-mer." },
+    { t: "Le cinéma", q: "Combien d'Oscars le film Titanic a-t-il gagnés ?", r: ["11", "9", "10", "14"], x: "Il avait 14 nominations." },
+    { t: "L'histoire", q: "Combien de temps a duré la guerre de Cent Ans ?", r: ["116 ans", "100 ans", "99 ans", "132 ans"], x: "De 1337 à 1453, avec de longues trêves." },
+    { t: "La cuisine", q: "Dans quel pays la pizza hawaïenne a-t-elle été inventée ?", r: ["Au Canada", "Aux États-Unis", "En Australie", "En Italie"], x: "En 1962, dans un restaurant de l'Ontario." },
+    { t: "Le corps humain", q: "Où se trouve le plus petit os du corps humain ?", r: ["Dans l'oreille", "Dans le nez", "Dans le petit orteil", "Dans le petit doigt"], x: "Il s'appelle l'étrier et mesure environ 3 millimètres." },
+    { t: "Les traditions", q: "Quelle capitale reçoit chaque année un grand sapin offert par la ville d'Oslo ?", r: ["Londres", "Paris", "Berlin", "Madrid"], x: "Un merci pour l'aide reçue pendant la Seconde Guerre mondiale. Il est installé à Trafalgar Square." },
+    { t: "Les montagnes", q: "Quelle est la plus haute montagne si on la mesure depuis sa base, sous la mer ?", r: ["Le Mauna Kea", "L'Everest", "Le Kilimandjaro", "Le K2"], x: "Ce volcan d'Hawaï dépasse 10 000 mètres, en grande partie sous l'eau." },
+    { t: "La science", q: "Quel est l'élément le plus abondant de l'Univers ?", r: ["L'hydrogène", "L'hélium", "L'oxygène", "Le carbone"], x: "" },
+    { t: "Les contes", q: "Qui a écrit La Petite Fille aux allumettes ?", r: ["Hans Christian Andersen", "Charles Perrault", "Les frères Grimm", "Charles Dickens"], x: "Le conte se passe un soir de la Saint-Sylvestre." },
+    { t: "Les inventions", q: "En quelle année un sapin de Noël a-t-il reçu des ampoules électriques pour la première fois ?", r: ["1882", "1851", "1903", "1925"], x: "À New York, chez Edward Johnson, un associé de Thomas Edison." },
+    { t: "La forêt", q: "Chez quel animal les femelles portent-elles aussi des bois ?", r: ["Le renne", "Le cerf", "L'élan", "Le chevreuil"], x: "C'est la seule espèce de cette famille où c'est normal." },
+    { t: "Les monstres", q: "Qui a écrit Frankenstein ?", r: ["Mary Shelley", "Bram Stoker", "Edgar Allan Poe", "H. P. Lovecraft"], x: "Elle avait 18 ans quand elle a commencé le roman." },
+    { t: "Les drapeaux", q: "Quel pays a un drapeau qui n'est ni un rectangle ni un carré ?", r: ["Le Népal", "La Suisse", "Le Bhoutan", "Le Qatar"], x: "Il est formé de deux triangles superposés." },
+  ],
+
   // Le Faussaire : q = phrase avec ____ · a = la vérité · f = mensonges de secours (utilisés si peu de réponses)
   faux: [
     { q: "Au Japon, le repas de Noël traditionnel de millions de familles, c'est ____.", a: "du poulet frit KFC", f: ["des sushis en forme de sapin", "une soupe de méduse"] },
@@ -95,7 +167,7 @@ const CONTENT = {
     { q: "En Finlande, le soir de Noël, avant le repas, toute la famille va ____.", a: "au sauna", f: ["compter les rennes", "se rouler dans la suie"] },
   ],
 
-  // Dessin maudit : sujets (les mauvais choix sont tirés de la même liste)
+  // Dessin maudit : sujets
   dessin: [
     "Un sapin qui mange un enfant", "Le Père Noël coincé dans des toilettes", "Une dinde qui se venge du cuisinier", "Un lutin en prison", "Un bonhomme de neige à la plage",
     "Un renne chez le dentiste", "Mamie qui se bat avec un ours", "Une bûche zombie", "Un cadeau qui vomit", "Un vampire allergique à l'ail du gigot",
@@ -105,6 +177,42 @@ const CONTENT = {
     "Un bonhomme en pain d'épices sans tête", "Papy qui ronfle dans la crèche", "Un crocodile en pantoufles", "Un yéti qui a froid", "Une chaussette qui mord",
     "Un lutin qui fait grève", "Le Père Noël arrêté par la police",
   ],
+
+  // Dessin maudit : pour chaque sujet, 4 pièges très proches (3 sont tirés au sort)
+  proches: {
+    "Un sapin qui mange un enfant": ["Un sapin qui mange le Père Noël", "Un sapin qui avale un cadeau", "Un monstre vert qui mange un enfant", "Un enfant caché dans un sapin"],
+    "Le Père Noël coincé dans des toilettes": ["Le Père Noël coincé dans une cheminée", "Le Père Noël coincé dans une machine à laver", "Un lutin coincé dans des toilettes", "Le Père Noël qui débouche des toilettes"],
+    "Une dinde qui se venge du cuisinier": ["Une dinde qui fuit le cuisinier", "Un poulet qui apprend à cuisiner", "Une oie qui attaque le Père Noël", "Une dinde qui cuisine un humain"],
+    "Un lutin en prison": ["Un lutin dans une cage à oiseau", "Le Père Noël en prison", "Un lutin coincé derrière une grille", "Un nain de jardin en prison"],
+    "Un bonhomme de neige à la plage": ["Un bonhomme de neige dans le désert", "Un bonhomme de neige au sauna", "Un bonhomme de sable à la plage", "Un bonhomme de neige à la piscine"],
+    "Un renne chez le dentiste": ["Un renne chez le coiffeur", "Un renne chez le vétérinaire", "Un cerf qui se brosse les dents", "Un renne chez l'opticien"],
+    "Mamie qui se bat avec un ours": ["Mamie qui danse avec un ours", "Papy qui se bat avec un ours", "Mamie qui se bat avec un yéti", "Mamie qui fait un câlin à un ours"],
+    "Une bûche zombie": ["Une bûche vampire", "Une bûche fantôme", "Un gâteau zombie", "Une bûche à moitié mangée"],
+    "Un cadeau qui vomit": ["Un cadeau qui explose", "Un cadeau qui tire la langue", "Une chaussette qui vomit", "Un cadeau qui crache du feu"],
+    "Un vampire allergique à l'ail du gigot": ["Un vampire dégoûté par la dinde", "Un vampire qui mange un gigot", "Un vampire enrhumé à table", "Un vampire qui a mal aux dents"],
+    "Un pingouin serveur": ["Un pingouin cuisinier", "Un pingouin magicien", "Un corbeau serveur", "Un pingouin qui se marie"],
+    "Un fantôme qui fait du ski": ["Un fantôme qui fait du surf", "Un fantôme qui fait de la luge", "Un squelette qui fait du ski", "Un fantôme qui fait du patin à glace"],
+    "Une guirlande qui étrangle papy": ["Un serpent qui étrangle papy", "Papy qui s'électrocute avec une guirlande", "Une guirlande qui étrangle le Père Noël", "Papy emmêlé dans une guirlande"],
+    "Un chat qui conduit le traîneau": ["Un chat qui tire le traîneau", "Un chien qui conduit le traîneau", "Un chat caché dans la hotte", "Un chat qui conduit une voiture"],
+    "Un escargot au réveillon des escargots": ["Un escargot qui porte un bonnet de Noël", "Un escargot dans une assiette", "Une limace au réveillon des escargots", "Un escargot qui livre des cadeaux"],
+    "Le Père Noël à la muscu": ["Le Père Noël au yoga", "Le Père Noël à la boxe", "Un lutin à la muscu", "Le Père Noël qui court sur un tapis"],
+    "Un squelette qui déballe un pull": ["Un squelette qui déballe un os", "Un fantôme qui déballe un pull", "Un squelette qui tricote un pull", "Un squelette qui essaie un manteau"],
+    "Une huître amoureuse": ["Une moule amoureuse", "Une huître qui pleure", "Une huître qui se marie", "Une huître qui a perdu sa perle"],
+    "Un loup-garou déguisé en mouton de la crèche": ["Un loup-garou qui mange un mouton de la crèche", "Un mouton déguisé en loup-garou", "Un loup-garou déguisé en âne de la crèche", "Un loup-garou déguisé en berger"],
+    "Un sapin chez le coiffeur": ["Un sapin chez le médecin", "Un sapin qui se maquille", "Un cactus chez le coiffeur", "Un sapin coupé par un bûcheron"],
+    "Un homard qui commande un humain": ["Un homard qui pince un humain", "Un humain qui commande un homard", "Un crabe qui commande un humain", "Un homard qui cuisine un humain"],
+    "Une sorcière en panne de balai": ["Une sorcière qui passe le balai", "Une sorcière tombée de son balai", "Une sorcière sur un aspirateur", "Le Père Noël en panne de traîneau"],
+    "Un renne qui a bu trop de champagne": ["Un renne qui a bu trop de café", "Un renne qui sert le champagne", "Le Père Noël qui a bu trop de champagne", "Un renne qui a la grippe"],
+    "Une dinde en parachute": ["Une dinde en montgolfière", "Un poulet en parachute", "Une dinde en deltaplane", "Le Père Noël en parachute"],
+    "Un monstre sous la table du réveillon": ["Un monstre sous le lit", "Un monstre assis à la table du réveillon", "Un chien sous la table du réveillon", "Un monstre sous le sapin"],
+    "Un bonhomme en pain d'épices sans tête": ["Un bonhomme en pain d'épices sans jambes", "Un bonhomme de neige sans tête", "Un bonhomme en pain d'épices qui cherche son bras", "Un fantôme en pain d'épices"],
+    "Papy qui ronfle dans la crèche": ["Papy qui ronfle sous le sapin", "Mamie qui ronfle dans la crèche", "Papy qui ronfle dans le traîneau", "Le Père Noël qui ronfle dans la crèche"],
+    "Un crocodile en pantoufles": ["Un crocodile en patins à glace", "Un dinosaure en pantoufles", "Un crocodile en talons hauts", "Un crocodile en pyjama"],
+    "Un yéti qui a froid": ["Un yéti qui a trop chaud", "Un ours polaire qui a froid", "Un yéti qui a peur", "Un yéti qui prend une douche"],
+    "Une chaussette qui mord": ["Une chaussette qui pue", "Un gant qui mord", "Une chaussette qui pleure", "Une pantoufle qui mord"],
+    "Un lutin qui fait grève": ["Un lutin qui fait la sieste", "Un lutin qui fait la fête", "Des rennes qui font grève", "Un lutin qui fait la vaisselle"],
+    "Le Père Noël arrêté par la police": ["Le Père Noël qui double une voiture de police", "Un lutin arrêté par la police", "Le Père Noël déguisé en policier", "Un cambrioleur déguisé en Père Noël"],
+  },
 
   // Qui de nous… ?
   qui: [
@@ -222,9 +330,6 @@ const CONTENT = {
     "Conduire un traîneau", "Un pirate", "Éternuer dans la farine", "Une ballerine", "Un gorille", "Jongler", "Faire la vaisselle", "Un astronaute", "Un tyrannosaure", "La statue de la Liberté"],
 
   // La Bûche piégée : thèmes
-  bombe: ["un film de Noël", "un aliment du réveillon", "un monstre", "une chose qu'on trouve dans une cheminée", "un film d'horreur", "une excuse pour ne pas faire la vaisselle", "un chant de Noël", "un cadeau nul",
-    "une chose froide", "un métier dangereux", "un fromage", "une décoration de sapin", "un animal qui vit dans la neige", "une chose qui fait peur la nuit", "un dessert", "un méchant de film", "une chose rouge", "un prénom de grand-parent",
-    "un jeu de société", "une chose qu'on ne dit pas à sa belle-mère", "un vêtement d'hiver", "un pays où il fait froid", "une chose qui explose", "une série télé"],
 };
 
 /* Zoom maudit : objets dont la TV peut chercher la photo sur Wikipédia ("page" ou "page=réponse") */
