@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a040a">
+<title>Buzzers</title>
+<link rel="icon" href="i26.webp">
+<style>
+@font-face{font-family:Maudit;src:url(maudit.woff) format("woff");font-display:swap}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+:root{--c:#d10a2a;--bone:#efe3cf;--mut:#b79fab;--line:#4a1730;--panel:#1c0a16;--gold:#e8c15a}
+html,body{height:100%}
+body{background:radial-gradient(120% 60% at 50% 0,#3a0a1e,#0a040a 70%) #0a040a;color:var(--bone);font:400 1.05rem/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:hidden}
+main{min-height:100dvh;max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+h1{font:400 2.6rem/1.1 Maudit,Impact,sans-serif;text-align:center}
+h2{font-size:1.15rem;font-weight:600}
+p{color:var(--mut)}.c{text-align:center}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+.btn{min-height:58px;border:0;border-radius:8px;background:#d10a2a;color:#fff;font-size:1.25rem;font-weight:600;padding:12px 18px;cursor:pointer}
+.btn.alt{background:var(--panel);border:1px solid var(--line);font-weight:400;font-size:1.05rem}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;padding:10px;min-height:44px;cursor:pointer}
+input{width:100%;min-height:56px;border-radius:8px;border:2px solid var(--line);background:var(--panel);padding:0 14px;font-size:1.3rem}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.push{margin-top:auto}
+#play{justify-content:space-between;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.top b{font-size:1.2rem;overflow-wrap:anywhere}
+#say{text-align:center;height:7.6em;overflow:hidden;display:grid;align-content:center;gap:4px}#say b{font-size:2rem;line-height:1.15;color:var(--bone);overflow-wrap:anywhere}
+#buz{align-self:center;width:min(80vw,46dvh,380px);aspect-ratio:1;border-radius:50%;border:12px solid color-mix(in srgb,var(--c) 45%,#000);background:radial-gradient(circle at 40% 28%,color-mix(in srgb,var(--c) 65%,#fff),var(--c) 65%);color:#fff;font:400 3.6rem/1 Impact,"Roboto Condensed",system-ui,sans-serif;text-shadow:0 2px 6px #0008;touch-action:none}
+#buz:active{transform:scale(.96)}#buz.done{filter:grayscale(.75) brightness(.55)}#buz.win{box-shadow:0 0 60px var(--c);filter:none}
+.win-bg{background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--c) 70%,#000),#0a040a 85%)}
+ol{list-style:none;padding:0;display:grid;gap:8px}
+li{display:flex;align-items:center;gap:12px;background:var(--panel);border-left:8px solid var(--k,#888);border-radius:6px;padding:12px 14px;font-size:1.15rem}li b{flex:1;overflow-wrap:anywhere}li span{color:var(--mut);font-variant-numeric:tabular-nums}
+li.one{background:color-mix(in srgb,var(--k) 38%,#12060f);font-size:1.7rem}li.one span{color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{background:var(--panel);border:2px solid var(--k,#888);border-radius:99px;padding:5px 14px;overflow-wrap:anywhere}
+.join{display:flex;gap:16px;align-items:center}.join img{width:112px;border-radius:6px;flex:none}.join p{overflow-wrap:anywhere}
+.off{background:#7a1029;color:#fff;text-align:center;padding:8px;border-radius:6px}
+@media (orientation:landscape) and (max-height:500px){#play{max-width:none;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto;column-gap:24px;padding-block:12px}#play .top,#play .off,#say,#reset2{grid-column:1}#say{height:auto}#buz{grid-column:2;grid-row:1/-1;width:min(80dvh,46vw)}#reset2{grid-row:4}}
+/* grand écran */
+#show{max-width:none;padding:4vmin 5vmin;gap:3vmin}#show h1{font-size:7vmin;text-align:left}
+#show .first{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:1vmin}#show .first b{font:400 20vmin/1.05 Impact,"Roboto Condensed",system-ui,sans-serif;color:var(--bone);overflow-wrap:anywhere}#show .first p{font-size:4.4vmin}
+#show ol{display:flex;flex-wrap:wrap;justify-content:center;gap:1.6vmin}#show li{font-size:3.2vmin}#show .chips{justify-content:center;font-size:2.8vmin}
+#show .bar{display:flex;justify-content:space-between;align-items:center;gap:3vmin}#show .join img{width:20vmin}#show .join p{font-size:2.8vmin}
+</style>
+</head>
+<body>
+<main id="wait"><p class="c" style="margin:auto">Connexion…</p></main>
+
+<main id="home" hidden>
+  <h1>Buzzers</h1>
+  <p class="c">Le premier qui appuie s'affiche chez tout le monde.</p>
+  <label for="nm"><h2>Ton prénom</h2></label>
+  <input id="nm" maxlength="14" autocomplete="off" enterkeyhint="go">
+  <button class="btn" id="go">Prendre mon buzzer</button>
+  <div class="push"></div>
+  <button class="btn alt" data-role="host">Je pose les questions</button>
+  <button class="btn alt" data-role="show">Afficher sur un grand écran</button>
+</main>
+
+<main id="play" hidden>
+  <div class="top"><b id="me"></b><button class="link" data-role="">Changer</button></div>
+  <p class="off" hidden>Hors ligne, reconnexion…</p>
+  <div id="say" aria-live="polite"></div>
+  <button id="buz">BUZZ</button>
+  <button class="btn alt" id="reset2">Remettre les buzzers à zéro</button>
+</main>
+
+<main id="host" hidden>
+  <div class="top"><b>Tu poses les questions</b><button class="link" data-role="">Quitter</button></div>
+  <p class="off" hidden>Hors ligne, reconnexion…</p>
+  <ol class="order"></ol>
+  <button class="btn" id="reset" style="min-height:96px">Remettre les buzzers à zéro</button>
+  <h2>Joueurs connectés</h2>
+  <div class="chips people"></div>
+  <div class="push"></div>
+  <div class="join"><img src="qr-buzzer.svg" alt="QR code pour rejoindre"><p>Pour rejoindre, scannez ce code avec l'appareil photo.</p></div>
+  <button class="link" id="clear">Vider la liste des joueurs</button>
+</main>
+
+<main id="show" hidden>
+  <div class="bar"><h1>Buzzers</h1><button class="link" data-role="">Quitter</button></div>
+  <p class="off" hidden>Hors ligne, reconnexion…</p>
+  <div class="first"></div>
+  <ol class="order"></ol>
+  <div class="bar"><div class="join"><img src="qr-buzzer.svg" alt="QR code pour rejoindre"><p>Scannez pour prendre un buzzer</p></div><div class="chips people"></div></div>
+</main>
+
+<script src="config.js"></script>
+<script src="db.js"></script>
+<script>
+/* Buzzers indépendants : aucun lien avec la partie de Noël Maudit.
+   rooms/buzzers = { round: numéro, players: { id: { n: prénom, c: couleur } }, buzz: { numéro: { id: heure du serveur } } } */
+(() => {
+  const $ = (s, r) => (r || document).querySelector(s), all = (s) => [...document.querySelectorAll(s)];
+  const store = createStore(CONFIG.dbUrl || location.origin + "/db", "buzzers"), D = () => store.data;
+  const Q = new URLSearchParams(location.search), suf = Q.get("u") ? "-" + Q.get("u") : "";       // ?u=1, ?u=2 : plusieurs joueurs sur un même ordinateur, pour tester
+  const mem = { get(k) { try { return localStorage.getItem("buz-" + k + suf) || ""; } catch (e) { return ""; } }, set(k, v) { try { localStorage.setItem("buz-" + k + suf, v); } catch (e) {} } };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  const COL = ["#d10a2a", "#1f6fd1", "#1f8a3f", "#c77700", "#8a1fd1", "#0a8f8f", "#d1258c", "#5f6b1a", "#7a4a2a", "#4a55c9"];
+  let id = mem.get("id"), role = Q.has("ecran") ? "show" : Q.has("animateur") ? "host" : mem.get("role"), heard = "", sure = 0, shown = "", since = 0;
+  if (!id) { id = "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); mem.set("id", id); }
+
+  const players = () => D().players || {}, round = () => D().round || 1;
+  const order = () => { const l = Object.entries((D().buzz || {})[round()] || {}).filter(([k]) => players()[k]).map(([k, t]) => ({ k, t })).sort((a, b) => a.t - b.t); return l.map((x) => ({ k: x.k, late: x.t - l[0].t })); };
+  const col = (k) => (players()[k] || {}).c || "#888", name = (k) => esc((players()[k] || {}).n || "?");
+
+  /* ---------- son : une note par joueur ---------- */
+  let ac = null;
+  const wake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) {} };
+  function beep(k) {
+    if (!ac) return; const i = Math.max(0, COL.indexOf(col(k))), f = 196 * Math.pow(2, i / 6), t = ac.currentTime;
+    for (const [m, ty] of [[1, "sawtooth"], [1.5, "square"]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.value = f * m; g.gain.setValueAtTime(0.16, t); g.gain.setValueAtTime(0.16, t + 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.6); }
+  }
+  const vib = (x) => { try { navigator.vibrate && navigator.vibrate(x); } catch (e) {} };
+  let lock = null; const awake = async () => { try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && role) awake(); });
+
+  const put = (el, h) => { if (el.h !== h) { el.h = h; el.innerHTML = h; } };
+  function render() {
+    if (!store.ready) { if (store.denied) $("#wait p").textContent = "Accès refusé par Firebase."; return; }
+    const view = role === "host" || role === "show" ? role : role === "play" && players()[id] ? "play" : "home";
+    for (const v of ["wait", "home", "play", "host", "show"]) $("#" + v).hidden = v !== view;
+    all(".off").forEach((e) => (e.hidden = store.online));
+    const l = order(), first = l[0] && l[0].k, mine = l.findIndex((x) => x.k === id), sec = (x) => "+" + (x / 1000).toFixed(2).replace(".", ",") + " s";
+    document.body.classList.toggle("win-bg", (view === "play" && mine === 0) || (view === "show" && !!first));
+    document.documentElement.style.setProperty("--c", view === "play" ? col(id) : first ? col(first) : COL[0]);
+    if (view === "play") {
+      $("#me").textContent = players()[id].n;
+      const b = $("#buz"); b.className = mine === 0 ? "win" : mine > 0 ? "done" : "";
+      put($("#say"), !first ? "<p>À vos buzzers</p>" : mine === 0 ? "<b>Tu es le premier !</b><p>Donne ta réponse.</p>" : `<b>${name(first)} a buzzé</b><p>${mine > 0 ? "Tu es numéro " + (mine + 1) + ", " + sec(l[mine].late) : "Tu peux encore buzzer pour prendre la suite."}</p>`);
+      const rk = first ? round() + "" : ""; if (rk !== shown) { shown = rk; since = Date.now(); if (rk) setTimeout(render, 1050); } $("#reset2").style.visibility = first && Date.now() - since > 1000 ? "visible" : "hidden";
+    }
+    const li = l.map((x, i) => `<li class="${i ? "" : "one"}" style="--k:${col(x.k)}"><b>${name(x.k)}</b><span>${i ? sec(x.late) : "1er"}</span></li>`).join("");
+    if (view === "host") put($("#host .order"), li || `<li><b>Personne n'a encore buzzé</b></li>`);
+    if (view === "show") { put($("#show .first"), first ? `<b>${name(first)}</b><p>a buzzé en premier</p>` : "<b>Prêts ?</b><p>Le premier qui buzze s'affiche ici.</p>"); put($("#show .order"), l.length > 1 ? l.slice(1).map((x, i) => `<li style="--k:${col(x.k)}"><b>${i + 2}. ${name(x.k)}</b><span>${sec(x.late)}</span></li>`).join("") : ""); }
+    const ppl = Object.keys(players()).map((k) => `<span style="--k:${col(k)}">${name(k)}</span>`).join("") || "<p>Personne pour l'instant.</p>"; all(".people").forEach((e) => put(e, ppl));
+    /* le son du premier, sur l'animateur et le grand écran (le téléphone du joueur sonne déjà au moment de l'appui) */
+    const key = first ? round() + first : ""; if (heard !== key) { if (key && (view === "host" || view === "show") && heard !== null) beep(first); heard = key; }
+  }
+
+  function reset() { const n = round(); vib(30); store.set("round", n + 1); store.set("buzz/" + (n - 1), null); }
+  function setRole(r) { role = r; mem.set("role", r); if (r) awake(); render(); }
+  function join() {
+    const n = $("#nm").value.trim(); if (!n) return $("#nm").focus();
+    const used = Object.entries(players()).filter(([k]) => k !== id).map(([, p]) => p.c), c = COL.find((x) => !used.includes(x)) || COL[used.length % COL.length];
+    mem.set("name", n); $("#nm").blur(); store.set("players/" + id, { n, c }); setRole("play");
+  }
+  $("#nm").value = mem.get("name");
+  $("#go").onclick = join; $("#nm").onkeydown = (e) => { if (e.key === "Enter") join(); };
+  all("[data-role]").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
+  $("#reset").onclick = $("#reset2").onclick = reset;
+  $("#clear").onclick = (e) => { const b = e.target; if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = "Appuie encore pour tout vider"; setTimeout(() => (b.textContent = "Vider la liste des joueurs"), 4000); } else { sure = 0; b.textContent = "Vider la liste des joueurs"; store.set("players", null); } };
+  document.addEventListener("pointerdown", wake); document.addEventListener("click", wake);
+  const hit = () => { if (order().some((x) => x.k === id)) return; wake(); vib(80); beep(id); store.set("buzz/" + round() + "/" + id, { ".sv": "timestamp" }); render(); };
+  $("#buz").addEventListener("pointerdown", (e) => { e.preventDefault(); hit(); }); $("#buz").addEventListener("click", hit);
+  addEventListener("keydown", (e) => { if (e.code === "Space" && !$("#play").hidden && !e.repeat) { e.preventDefault(); hit(); } });
+  addEventListener("contextmenu", (e) => { if (!$("#play").hidden) e.preventDefault(); });
+  window.__buz = { order, store };
+  store.onChange = render; store.start(); setInterval(render, 3000);
+})();
+</script>
+</body>
+</html>
