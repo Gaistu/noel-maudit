@@ -34,6 +34,7 @@ const Engine = (() => {
   const nextRound = (fn) => { cur = Object.assign({}, cur, { i: cur.i + 1 }); cur.i < cur.d.deck.length ? fn() : over(); };
   const tally = (st) => { const c = {}; for (const id of here(st)) { const v = val(st, id); if (v != null) c[v] = (c[v] || 0) + 1; } return c; };
 
+  const loss = (id, n) => Math.min(n, Math.max(0, totals()[id] || 0));      // une perte ne fait jamais passer sous zéro
   /* jeux où l'on écrit un mot : réponses identiques regroupées, puis tri par le maître du jeu
      grp = [{ t: texte, by: "joueur,joueur", no: 1 si refusée }] */
   function mots(id, score) {
@@ -368,6 +369,101 @@ const Engine = (() => {
         else nextRound(() => this.start({}));
       },
     },
+    /* ---------- Le Traître du traîneau ---------- (teams = 4 équipes, res = "0110" : 1 = sabotée) */
+    traitre: {
+      begin() { this.start({ deck: Array(game("traitre").rounds).fill("x"), past: "" }); },
+      start(d) {
+        const pl = here(cur), fresh = pl.filter((id) => id !== d.past), tr = shuffle(fresh.length ? fresh : pl)[0], size = Math.min(pl.length, pl.length >= 5 ? 3 : 2), n = {}, teams = [];
+        pl.forEach((id) => (n[id] = 0)); const his = shuffle([0, 1, 2, 3]).slice(0, Math.random() < 0.5 ? 2 : 3);
+        for (let k = 0; k < 4; k++) { const t = his.includes(k) ? [tr] : [], rest = shuffle(pl.filter((id) => id !== tr)).sort((x, y) => n[x] - n[y]); while (t.length < size && rest.length) { const x = rest.shift(); n[x]++; t.push(x); } teams.push(shuffle(t).join(",")); }
+        go("role", 15, Object.assign(d, { tr, past: tr, teams, mis: pick("mission", CONTENT.mission, 4), res: "", k: null, votes: null, caught: null, won: null }));
+      },
+      voters: (st) => (st.ph === "mission" ? st.d.teams[st.d.k].split(",").filter((id) => players()[id]) : here(st)),
+      next(st) {
+        if (st.ph === "role") go("mission", 25, { k: 0 });
+        else if (st.ph === "mission") { const sab = st.d.teams[st.d.k].split(",").includes(st.d.tr) && val(st, st.d.tr) === "1"; go("bilan", 0, { res: st.d.res + (sab ? "1" : "0") }); }
+        else if (st.ph === "bilan") st.d.k < 3 ? go("mission", 25, { k: st.d.k + 1 }) : go("vote", 60, { k: null });
+        else if (st.ph === "vote") {
+          const c = tally(st), max = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter((k) => c[k] === max), caught = max > 0 && top.length === 1 && top[0] === st.d.tr, m = {}, votes = {};
+          st.d.teams.forEach((t, i) => { if (st.d.res[i] === "1") m[st.d.tr] = (m[st.d.tr] || 0) + 2; else t.split(",").forEach((id) => (m[id] = (m[id] || 0) + 1)); });
+          for (const id of here(st)) { const v = val(st, id); if (v == null) continue; votes[id] = v; if (v === st.d.tr && id !== st.d.tr) m[id] = (m[id] || 0) + 2; }
+          if (!caught) m[st.d.tr] = (m[st.d.tr] || 0) + 3;
+          go("reveal", 0, { votes, caught, won: award(m) });
+        } else nextRound(() => this.start(Object.assign({}, cur.d)));
+      },
+    },
+    /* ---------- Le Poker des lutins ---------- */
+    poker: {
+      begin() { this.start({ deck: Array(game("poker").rounds).fill("x") }); },
+      start(d) { const c = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), cards = {}; here(cur).forEach((id, i) => (cards[id] = c[i % 10])); go("bet", 50, Object.assign(d, { cards, bets: null, won: null })); },
+      next(st) {
+        if (st.ph === "bet") {
+          const bets = {}, m = {}; for (const id of here(st)) bets[id] = Math.max(0, Math.min(3, +val(st, id) || 0));
+          const top = Math.max(0, ...here(st).filter((id) => bets[id]).map((id) => st.d.cards[id]));
+          for (const id of here(st)) if (bets[id]) m[id] = st.d.cards[id] === top ? 2 * bets[id] : -loss(id, bets[id]);
+          go("reveal", 0, { bets, top, won: award(m) });
+        } else nextRound(() => this.start({}));
+      },
+    },
+    /* ---------- Les Cadeaux piégés ---------- */
+    cadeaux: {
+      begin() { this.start({ deck: Array(game("cadeaux").rounds).fill("x") }); },
+      start(d) { const o = shuffle(here(cur)), v = shuffle([5, -3, 3, 1, -2, 4, 2, 1, -2, 3, 2, 1].slice(0, o.length)), g = {}; o.forEach((id, i) => (g[id] = v[i % v.length])); go("voir", 12, Object.assign(d, { ord: o, g, k: null, who: null, log: "", won: null })); },
+      done: () => null,
+      tick(st) { if (st.ph === "tour" && !st.paused && !players()[st.d.who]) this.next(st); },
+      turn(k, log) { const o = cur.d.ord; k < o.length ? go("tour", 20, { k, who: o[k], log }) : this.end(log); },
+      end(log) { const m = {}; for (const id of here(cur)) { const v = cur.d.g[id]; m[id] = v > 0 ? v : -loss(id, -v); } go("reveal", 0, { k: null, who: null, log, won: award(m) }); },
+      next(st) {
+        if (st.ph === "voir") this.turn(0, "");
+        else if (st.ph === "tour") this.turn(st.d.k + 1, st.d.who + ">");
+        else nextRound(() => this.start({}));
+      },
+      cmd(st, type, arg, from) {
+        if (type !== "troc" || st.ph !== "tour" || st.paused || from !== st.d.who) return;
+        if (!arg) return this.next(st);
+        if (!here(st).includes(arg) || arg === from) return;
+        const g = Object.assign({}, st.d.g); [g[from], g[arg]] = [g[arg], g[from]]; cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { g }) }); this.turn(st.d.k + 1, from + ">" + arg);
+      },
+    },
+    /* ---------- Qui suis-je ? ---------- */
+    suis: {
+      begin() { this.start({ deck: pick("suis", CONTENT.suis, game("suis").rounds) }); },
+      start(d) { go("indice", game("suis").step, Object.assign(d, { k: 0, out: "", who: null, left: 0, won: null })); },
+      done: () => null,
+      tick(st) {
+        if (st.ph !== "indice" || st.paused) return;
+        const out = (st.d.out || "").split(","), b = Object.entries(inputs(st.key)).filter(([id]) => players()[id] && !out.includes(id)).sort((a, z) => a[1].t - z[1].t)[0];
+        if (b) go("buzz", 0, { who: b[0], left: Math.max(3000, Math.round(st.ends - store.now())) });
+      },
+      next(st) {
+        if (st.ph === "indice") st.d.k < 4 ? go("indice", st.d.k === 3 ? 15 : game("suis").step, { k: st.d.k + 1 }) : go("reveal", 0, { who: null });
+        else if (st.ph === "buzz") this.cmd(st, "judge", "0");
+        else nextRound(() => this.start({}));
+      },
+      cmd(st, type, arg) {
+        if (type !== "judge" || st.ph !== "buzz") return;
+        if (arg === "1") return go("reveal", 0, { won: award({ [st.d.who]: 5 - st.d.k }) });
+        const out = (st.d.out ? st.d.out + "," : "") + st.d.who;
+        if (here(st).every((id) => out.split(",").includes(id))) return go("reveal", 0, { who: null, out });
+        go("indice", st.d.left / 1000, { out, who: null });
+      },
+    },
+    /* ---------- Plus ou moins ? ---------- (qs = [question, A, valeur, B, valeur, unité, 1 si le plus petit gagne]) */
+    plus: {
+      voters: (st) => alive(st),
+      begin() { this.set({ deck: Array(game("plus").rounds).fill("x") }); },
+      set(d) { const qs = pick("plus", CONTENT.plus, game("plus").max).map((q) => (Math.random() < 0.5 ? q : [q[0], q[3], q[4], q[1], q[2], q[5], q[6]])); go("answer", game("plus").secs, Object.assign(d, { qs, on: here(cur).join(","), k: 0, fin: null, lost: null, votes: null, won: null })); },
+      next(st) {
+        if (st.ph === "answer") {
+          const l = alive(st), g = plusGood(st.d.qs[st.d.k]), right = l.filter((id) => val(st, id) === g), stay = right.length ? right : l, m = {}, votes = {};
+          for (const id of l) { const v = val(st, id); if (v != null) votes[id] = v; } right.forEach((id) => (m[id] = 1)); const won = award(m, "q" + st.d.k);
+          const fin = stay.length < 2 || st.d.k >= st.d.qs.length - 1;
+          if (fin) { const b = {}; stay.forEach((id) => (b[id] = 3)); award(b, "win"); stay.forEach((id) => (won[id] = (won[id] || 0) + 3)); }
+          go("reveal", fin ? 0 : 8, { votes, on: stay.join(","), lost: l.filter((id) => !stay.includes(id)).join(","), none: right.length ? null : 1, fin: fin ? stay.join(",") : null, won });
+        } else if (st.d.fin) nextRound(() => this.set({}));
+        else go("answer", game("plus").secs, { k: st.d.k + 1, votes: null, lost: null, none: null, won: null });
+      },
+    },
     /* ---------- La Dernière Mise ---------- */
     mise: {
       begin() { const q = pick("mise", CONTENT.mise, 1)[0], r = shuffle(q.r); go("bet", game("mise").bet, { q: q.q, t: q.t, x: q.x, r, good: String(r.indexOf(q.r[0])) }); },
@@ -385,10 +481,10 @@ const Engine = (() => {
     /* ---------- Mime express ---------- */
     mime: {
       begin() { const pl = shuffle(here(cur)); go("ready", 0, this.turn({ deck: pl }, 0)); },
-      turn: (d, i) => Object.assign(d, { who: d.deck[i], words: pick("mime", CONTENT.mime, 15), k: 0, log: "", won: null }),
+      turn: (d, i) => Object.assign(d, { who: d.deck[i], words: pick(cur.g, CONTENT[cur.g], 15), k: 0, log: "", won: null }),
       done: () => null,
       next(st) {
-        if (st.ph === "ready") go("act", game("mime").act, { k: 0 });
+        if (st.ph === "ready") go("act", game(cur.g).act, { k: 0 });
         else if (st.ph === "act") go("recap", 0, { won: totalsOf(st.run + "_" + st.i + "_") });
         else { cur = Object.assign({}, cur, { i: st.i + 1 }); const o = cur.d.deck; while (cur.i < o.length && !players()[o[cur.i]]) cur.i++; cur.i < o.length ? go("ready", 0, this.turn(Object.assign({}, cur.d), cur.i)) : over(); }
       },
@@ -426,6 +522,7 @@ const Engine = (() => {
       },
     },
   };
+  E.bruit = E.mime;                                        // même déroulement, avec des bruits au lieu des gestes
   /* ---------- Le Krampus : défis éclair (v = plus petit est meilleur) ---------- */
   E.kr = {
     done: (st) => (st.d.a === "ordre" ? false : null),
@@ -435,6 +532,12 @@ const Engine = (() => {
       if (id === "dit") return shuffle([1, 1, 1, 1, 0, 0, 0, 0, Math.random() < 0.5 ? 1 : 0]).join("");
       if (id === "piege") { let s = ""; for (let i = 0, p = -1; i < 7; i++) { let w = Math.floor(Math.random() * 4), k = Math.floor(Math.random() * 4); while (k === w || k === p) k = Math.floor(Math.random() * 4); p = k; s += w + "" + k; } return s; }
       if (id === "suite") return shuffle([...Array(12)].map((_, i) => i + 1)).join(",");
+      if (id === "taupe") { let s = "", p = -1; for (let i = 0; i < 26; i++) { let h = Math.floor(Math.random() * 9); while (h === p) h = Math.floor(Math.random() * 9); p = h; s += h + "" + (i > 1 && Math.random() < 0.27 ? 1 : 0); } return s; }
+      if (id === "laby") {                                  // chaque case : 1 = ouverte à droite, 2 = ouverte en bas, 3 = les deux
+        const { w, h } = LAB, o = Array(w * h).fill(0), seen = new Set([0]), pile = [0];
+        while (pile.length) { const c = pile[pile.length - 1], x = c % w, y = Math.floor(c / w), l = [x < w - 1 && c + 1, x > 0 && c - 1, y < h - 1 && c + w, y > 0 && c - w].filter((n) => n !== false && !seen.has(n)); if (!l.length) { pile.pop(); continue; } const n = shuffle(l)[0]; seen.add(n); pile.push(n); if (n === c + 1) o[c] |= 1; else if (n === c - 1) o[n] |= 1; else if (n === c + w) o[c] |= 2; else o[n] |= 2; }
+        return o.join("");
+      }
       if (id === "pfc") return [0, 0, 0].map(() => Math.floor(Math.random() * 3)).join("");
       return null;
     },
@@ -526,7 +629,7 @@ const Engine = (() => {
     if (G && G.cmd) G.cmd(st, c.type, c.arg, c.from);
   }
 
-  function voters(st) { const G = E[st.g]; return G && G.voters && ["guess", "repeat"].includes(st.ph) ? G.voters(st) : here(st); }
+  function voters(st) { const G = E[st.g]; return G && G.voters && ["guess", "repeat", "mission", "answer"].includes(st.ph) ? G.voters(st) : here(st); }
   let beatAt = 0;
   const beat = () => { beatAt = Date.now(); store.set("hb", SV); };                     // signe de vie, lu par le téléphone du maître du jeu
   function tick() {

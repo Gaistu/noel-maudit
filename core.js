@@ -35,13 +35,15 @@ function miniRank() {
 }
 /* « Chut, il dort » : le Krampus dort-il à l'instant e (ms) ? renvoie [dort, depuis combien de temps] */
 const napping = (plan, e) => { let t = 0, s = true; for (const x of String(plan).split(",").map(Number)) { if (e < t + x) return [s, e - t]; t += x; s = !s; } return [true, 9999]; };
-const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop", "chest", "bet"];      // phases où l'on attend les téléphones
+const ASK = ["write", "draw", "choose", "guess", "vote", "answer", "kplay", "repeat", "stop", "chest", "bet", "mission"];      // phases où l'on attend les téléphones
 const inputs = (key) => (DATA().in || {})[key] || {};
 
 /* Coffre du Krampus : points affichés après e ms · La Dernière Mise : de quoi miser */
 const chest = (e) => Math.min(10, 1 + Math.floor(Math.max(0, e) / 2200));
 /* Mémoire maudite : dessine la scène */
 const sceneHtml = (sc, c) => `<div class="gifts scene ${c || ""}">${String(sc).split(",").map((x) => x.split(":").map(Number)).map(([k, o, x, y, r]) => `<span style="left:${(k % 7) * 14 + 1 + x / 10}%;top:${Math.floor(k / 7) * 24.5 + 1 + y / 8}%;--r:${r}deg">${CONTENT.scene[o][0]}</span>`).join("")}</div>`;
+/* Plus ou moins ? : la bonne case, "a" ou "b" */
+const plusGood = (q) => ((q[2] > q[4]) !== !!q[6] ? "a" : "b");
 const bank = (id) => Math.max(5, totals()[id] || 0);
 /* points : pts/{clé}/{joueur} = nombre */
 function totals(prefix) {

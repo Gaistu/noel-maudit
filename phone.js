@@ -68,6 +68,24 @@ const Player = (() => {
         b.className = "kpad"; b.textContent = st.d.plan[i] === "1" ? "Krampus dit : TAPE !" : ["TAPE !", "La Mère Noël dit : TAPE !", "Allez, tape !", "Le Lutin dit : TAPE !", "Vite, TAPE !", "Le Père Noël dit : TAPE !"][(i + st.d.wait) % 6];
       }
     }
+    if (moves(st.d.a)) {
+      const t = $("#mot1"), z = $("#mov"), s = st.d.a === "secoue", live = Date.now() - MO.seen < 1200, say = (x, y, c) => { if (t && t.textContent !== x) t.textContent = x; if (z) { if (z.firstChild.textContent !== y) z.firstChild.textContent = y; const k = "kpad capt " + (c || ""); if (z.className !== k) z.className = k; } };
+      const go0 = s ? 3000 : 4500;
+      if (!live && e > 9000) { kr(1e9, "Ton téléphone bloque le capteur"); return render(); }
+      if (e < go0) { MO.n = 0; MO.sum = 0; MO.c = 0; K.sh = 0; return say(s ? "Tiens-le bien fort" : "À plat sur le dos de la main, bras tendu", String(Math.ceil((go0 - e) / 1000))); }
+      if (!live) return say("Le capteur ne répond pas", MO.need() ? "Appuie sur le bouton" : "…");
+      if (s) { say("Secoue !", String(MO.n), "go"); if (e > go0 + 8000) { kr(-MO.n, MO.n + " secousses"); render(); } }
+      else {
+        const k = Math.min(1, (e - go0) / 19000), lim = 2.4 - 1.9 * k; K.sh = MO.dev > lim ? (K.sh || 0) + 1 : 0; say("Ne bouge plus", Math.ceil((go0 + 19000 - e) / 1000) + "", MO.dev > lim * 0.6 ? "" : "go");
+        if (K.sh > 2) { vib([300, 100, 300]); kr(Math.round(1e6 - (e - go0)), "Tu as tremblé après " + sec(e - go0)); render(); }
+        else if (e > go0 + 19000) { kr(Math.min(99999, Math.round((MO.sum / Math.max(1, MO.c)) * 10000)), "Une vraie statue !"); render(); }
+      }
+    }
+    if (st.d.a === "taupe") {
+      const i = Math.floor((e - 1500) / 720), up = i >= 0 && (e - 1500) % 720 < 640 && i * 2 < st.d.plan.length, id = up && K.hitI !== i ? i : -1;
+      if (K.show !== id) { K.show = id; document.querySelectorAll(".trous button").forEach((x, n) => { const on = id >= 0 && +st.d.plan[id * 2] === n; x.textContent = on ? (st.d.plan[id * 2 + 1] === "1" ? "🎅" : "🧝") : ""; x.className = on ? "sorti" : ""; }); }
+      if (i * 2 >= st.d.plan.length) { kr(-K.n || 0, "Score : " + K.n); render(); }
+    }
     if (st.d.a === "jauge" && K.t) {                    // de plus en plus vite : pleine en 2,8 secondes
       const p = K.p = 100 * Math.pow((performance.now() - K.t) / 2800, 1.7), j = $("#tj"); if (j) j.style.height = Math.min(100, p) + "%";
       if (p > 100) { vib([200, 80, 200]); kr(9999, "Ça a débordé !"); render(); }
@@ -81,9 +99,23 @@ const Player = (() => {
     const m = mine(st); if (m) return wait("Tu as écrit : " + esc(m.v), st.g === "onde" ? "Espérons que les autres aussi." : "Espérons que tu es le seul.") + `<button class="link" data-a="redo">Changer ma réponse</button>`;
     return `<p class="pq">${esc(st.d.deck[st.i][0].toUpperCase() + st.d.deck[st.i].slice(1))}</p><p class="cen">${st.g === "onde" ? "Écris la même chose que les autres." : "Écris ce que personne d'autre n'écrira."}</p><label for="mot">Ta réponse</label><input id="mot" maxlength="24" autocomplete="off" enterkeyhint="send">${err ? `<p class="err">${err}</p>` : ""}<button class="btn" data-a="mot">Envoyer</button>`;
   };
+  /* capteurs de mouvement (La Statue, Secoue la boule). Sur iPhone, il faut une autorisation, donnée par un appui */
+  const MO = {
+    ok: false, seen: 0, g: null, dev: 0, low: true, hit: 0, n: 0, sum: 0, c: 0, need: () => !MO.ok && Date.now() - MO.seen > 1200 && !!(window.DeviceMotionEvent && DeviceMotionEvent.requestPermission),
+    on(e) {
+      const a = e.accelerationIncludingGravity; if (!a || a.x == null) return; const first = Date.now() - MO.seen > 1200; MO.seen = Date.now(); if (first) setTimeout(render, 0); const v = [a.x, a.y, a.z];
+      if (!MO.g) MO.g = v; const k = (DATA().st || {}).d && DATA().st.d.a === "secoue" ? 0.04 : 0.12; MO.g = MO.g.map((x, i) => x + (v[i] - x) * k); MO.dev = Math.hypot(...v.map((x, i) => x - MO.g[i]));
+      MO.sum += MO.dev; MO.c++; if (MO.dev > 11 && MO.low && Date.now() - MO.hit > 90) { MO.low = false; MO.hit = Date.now(); MO.n++; } if (MO.dev < 7) MO.low = true;
+    },
+    listen() { if (!MO.l) { MO.l = true; window.addEventListener("devicemotion", MO.on); } },
+    async ask() { try { MO.ok = (await DeviceMotionEvent.requestPermission()) === "granted"; } catch (e) {} MO.listen(); render(); },
+    btn: () => (MO.need() ? `<button class="btn big" data-a="capteur">Autoriser le capteur de mouvement</button>` : ""),
+  };
+  const moves = (a) => a === "statue" || a === "secoue";
   const VIEW = {
     kr(st) {
-      if (st.ph === "kintro") return wait("Le Krampus attaque", esc(attack(st).rule));
+      if (moves(st.d.a)) MO.listen();
+      if (st.ph === "kintro") return wait("Le Krampus attaque", esc(attack(st).rule)) + (moves(st.d.a) ? MO.btn() : "");
       if (st.ph === "reveal") { const w = (st.d.mini || {})[pid], me = miniRank().find((x) => x.id === pid); return `<p class="won ${w ? "" : "zero"}">${w ? plus(w) : 0}</p><p class="cen">${me && me.n ? `Mini classement : tu es ${me.pos === 1 ? "en tête" : me.pos + "e"} avec ${me.n} point${me.n > 1 ? "s" : ""}.` : "Rien au mini classement pour l'instant."}</p>`; }
       if (K.key !== st.key) K = { key: st.key, taps: 0, sent: mine(st) !== undefined, msg: "" };
       if (K.sent) return wait(K.msg || "Terminé", "Les autres finissent…");
@@ -96,6 +128,14 @@ const Player = (() => {
       if (a === "dort") return `<div class="jauge"><i id="kj"></i></div><button id="kpad" class="kpad dort" data-t="dort">Garde le doigt appuyé</button>`;
       if (a === "dit") return `<button id="kpad" class="kpad" data-t="dit">Prêt…</button>`;
       if (a === "chrono") return `<button id="kpad" class="kpad go" data-t="chrono">Départ</button>`;
+      if (moves(a)) return `<p class="pq cen" id="mot1">Prépare-toi</p><div class="kpad capt" id="mov"><span>…</span></div>` + MO.btn();
+      if (a === "taupe") { K.n = K.n || 0; return `<p class="cen" id="ts">Score : 0</p><div class="trous">${Array.from({ length: 9 }, (_, i) => `<button data-t="trou" data-v="${i}"></button>`).join("")}</div>`; }
+      if (a === "laby") {
+        if (K.c == null) { K.c = 0; K.pen = 0; K.t = performance.now(); }
+        const { w, h } = LAB, p = st.d.plan; let d = `M0 0H${w * 10}V${h * 10}H0Z`;
+        for (let i = 0; i < w * h; i++) { const x = i % w, y = Math.floor(i / w); if (x < w - 1 && !(+p[i] & 1)) d += `M${x * 10 + 10} ${y * 10}v10`; if (y < h - 1 && !(+p[i] & 2)) d += `M${x * 10} ${y * 10 + 10}h10`; }
+        return `<p class="cen" id="lt">Fais glisser le traîneau jusqu'au sapin</p><svg id="laby" class="laby" data-t="laby" viewBox="-1 -1 ${w * 10 + 2} ${h * 10 + 2}"><path d="${d}"/><text x="${w * 10 - 5}" y="${h * 10 - 1.8}">🎄</text><text id="luge" x="5" y="8.2">🛷</text></svg>`;
+      }
       if (a === "piege") { if (K.i == null) { K.i = 0; K.pen = 0; K.t = performance.now(); } const w = st.d.plan.slice(K.i * 2, K.i * 2 + 2); return `<p class="cen">Touche la couleur de l'encre (${K.i + 1} sur 7)</p><p class="piege" style="color:${INKS[+w[1]][1]}">${INKS[+w[0]][0]}</p><div class="encres">${INKS.map((c, i) => `<button data-t="encre" data-v="${i}">${c[0]}</button>`).join("")}</div>`; }
       if (a === "suite") { if (K.n == null) { K.n = 1; K.pen = 0; K.t = performance.now(); } return `<p class="cen">Touche le ${K.n}</p><div class="grid nbs">${st.d.plan.split(",").map((n) => `<button data-t="nb" data-v="${n}" class="${+n < K.n ? "fait" : ""}">${n}</button>`).join("")}</div>`; }
       if (a === "pfc") { K.m = K.m || ""; return `<p class="pq">Ton coup numéro ${K.m.length + 1}</p><p class="coups">${K.m.split("").map((k) => PFC[+k]).join(" ") || "&nbsp;"}</p><div class="vfb encheres">${PFC.map((e, i) => `<button data-t="pfc" data-v="${i}"><span>${e}</span> ${PFCN[i]}</button>`).join("")}</div>`; }
@@ -199,6 +239,42 @@ const Player = (() => {
       if (st.ph !== "answer") return got(st);
       const q = st.d.qs[st.d.k], m = mine(st); return `<p class="pq">${esc(q.q)}</p>` + list(q.r.map((t, i) => ({ v: String(i), h: `<b>${esc(t)}</b>` })), m && m.v);
     },
+    traitre(st) {
+      const d = st.d, tr = d.tr === pid, m = mine(st), role = `<div class="secret"><p>Garde le doigt appuyé pour voir ton rôle</p><button class="peek" data-a="peek"><span class="hid">${tr ? "Tu es<br>le traître" : "Tu es<br>fidèle"}</span></button><p>${"Ne montre ton écran à personne."}</p></div>`;
+      if (st.ph === "role") return role;
+      if (st.ph === "mission") {
+        if (!d.teams[d.k].split(",").includes(pid)) return wait("Tu n'es pas de cette mission", "Observe bien ceux qui partent.");
+        if (m) return wait("C'est fait", "Garde un visage innocent.");
+        /* deux boutons pour tout le monde : un voisin ne peut pas deviner le rôle en voyant l'écran de loin */
+        return `<p class="pq">${esc(d.mis[d.k])}</p><p class="cen">${"Ton choix reste secret."}</p><div class="vfb encheres trait"><button data-a="pick" data-v="0">Aider</button><button data-a="pick" data-v="${tr ? "1" : "2"}">${tr ? "Saboter" : "Aider encore plus"}</button></div>`;
+      }
+      if (st.ph === "bilan") return wait(d.res[d.k] === "1" ? "Mission sabotée" : "Mission réussie", "Discutez : qui vous paraît louche ?");
+      if (st.ph === "vote") return `<h2>Qui est le traître ?</h2>` + people(st, m && m.v);
+      return got(st);
+    },
+    poker(st) {
+      const m = mine(st), d = st.d; if (st.ph !== "bet") return got(st);
+      const l = (st.pl || []).filter((id) => id !== pid && players()[id] && d.cards[id]).sort((a, b) => d.cards[b] - d.cards[a]);
+      return `<p class="cen">Les cartes des autres. La tienne, tu ne la vois pas.</p><div class="mains">${l.map((id) => `<div><span class="carte">${d.cards[id]}</span><small>${esc(pname(id))}</small></div>`).join("")}</div>` + (m ? `<p class="pq cen">${m.v ? "Tu mises " + m.v : "Tu te couches"}</p><button class="link" data-a="redo">Changer d'avis</button>` : `<div class="mises"><button data-a="bet" data-v="1">1</button><button data-a="bet" data-v="2">2</button><button data-a="bet" data-v="3">3</button><button data-a="bet" data-v="0" class="fold">Me coucher</button></div>`);
+    },
+    cadeaux(st) {
+      const d = st.d, g = GIFTS[(d.g || {})[pid]]; if (st.ph === "reveal" || !g) return g ? `<p class="gros">${g[0]}</p><p class="pq cen">${g[1]}</p>` + got(st) : got(st);
+      const see = `<div class="secret petit"><button class="peek" data-a="peek"><span class="hid">${g[0]} ${g[1]}<br>${plus(d.g[pid])} point${Math.abs(d.g[pid]) > 1 ? "s" : ""}</span></button><p>Garde le doigt appuyé pour voir ton cadeau</p></div>`;
+      if (st.ph === "voir") return see;
+      return see + (d.who === pid ? `<button class="btn big" data-a="troc" data-v="">Je garde</button><h2>Ou j'échange avec</h2>` + `<div class="choices">${(d.ord || []).filter((id) => id !== pid && players()[id]).map((id) => `<button data-a="troc" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` : `<p class="cen">C'est à ${esc(pname(d.who))} de choisir.</p>`);
+    },
+    suis(st) {
+      const out = (st.d.out || "").split(",").includes(pid);
+      if (st.ph === "indice") return out ? wait("Bloqué", "Tu pourras rejouer au prochain personnage.") : `<p class="cen">${5 - st.d.k} point${st.d.k < 4 ? "s" : ""} si tu trouves maintenant</p><button class="buzzer" data-a="buzz" ${mine(st) ? "disabled" : ""}>BUZZ</button>`;
+      if (st.ph === "buzz") return st.d.who === pid ? wait("À toi !", "Dis ta réponse à voix haute.") : wait(esc(pname(st.d.who)) + " a buzzé");
+      return got(st);
+    },
+    plus(st) {
+      const d = st.d, on = alive(st).includes(pid); if (st.ph === "answer" && !on) return wait("Éliminé", "Tu reviens à la prochaine manche.");
+      if (st.ph !== "answer") return on || (d.votes || {})[pid] ? got(st) + `<p class="cen">${d.fin ? (d.fin.split(",").includes(pid) ? "Tu as survécu jusqu'au bout." : "La manche est finie.") : on ? "Tu es toujours debout." : "Tu es éliminé."}</p>` : wait("Éliminé", "Tu reviens à la prochaine manche.");
+      const q = d.qs[d.k], m = mine(st), k = (v, t, n) => `<button data-a="pick" data-v="${v}" class="p${n} ${m ? (m.v === v ? "on" : "off") : ""}">${esc(t)}</button>`;
+      return `<p class="pq">${esc(q[0])}</p><div class="vfb duo2">${k("a", q[1], 0)}${k("b", q[3], 1)}</div>`;
+    },
     mise(st) {
       const m = mine(st), d = st.d, b = bank(pid), low = (totals()[pid] || 0) < 5;
       if (st.ph === "bet") {
@@ -209,10 +285,11 @@ const Player = (() => {
       if (st.ph === "answer") return `<p class="pq">${esc(d.q)}</p><p class="cen">Ta mise : ${(d.bets || {})[pid] || 0}</p>` + list(d.r.map((t, i) => ({ v: String(i), h: `<b>${esc(t)}</b>` })), m && m.v);
       return got(st);
     },
+    bruit: (st) => VIEW.mime(st),
     mime(st) {
       const me = st.d.who === pid;
       if (st.ph === "ready") return me ? wait("C'est à toi", "Va devant la TV avec ton téléphone.") + `<button class="btn" data-a="ready">Je suis prêt, lance le chrono</button>` : wait("Au tour de " + esc(pname(st.d.who)), "Prépare-toi à crier.");
-      if (st.ph === "act") return me ? `<p class="cen">Mime sans un son</p><p class="word">${esc(st.d.words[st.d.k])}</p><button class="btn alt" data-a="pass">Passer ce mot</button>` : wait("Crie ta réponse !", "Le maître du jeu note qui trouve en premier.");
+      if (st.ph === "act") return me ? `<p class="cen">${st.g === "bruit" ? "Fais le bruit, sans parler ni mimer" : "Mime sans un son"}</p><p class="word">${esc(st.d.words[st.d.k])}</p><button class="btn alt" data-a="pass">Passer ce mot</button>` : wait("Crie ta réponse !", "Le maître du jeu note qui trouve en premier.");
       return got(st);
     },
     bombe(st) {
@@ -269,6 +346,7 @@ const Player = (() => {
     redo(_, st) { store.set("in/" + st.key + "/" + pid, null); },
     pref(v, st) { if (st.ph !== "vote" || mine(st)) return; vib(15); if (T.key === st.key && T.v) { send(st, T.v + v); T = {}; } else T = { key: st.key, v }; }, unpref() { T = {}; },
     mot(_, st) { const t = $("#mot").value.trim(); if (!t) return (err = "Écris quelque chose."); if (st.ph !== "write") return; err = ""; send(st, t); }, bid(v) { vib(30); cmd("bid", v, pid); },
+    troc(v) { vib(40); cmd("troc", v, pid); }, capteur() { MO.ask(); },
     bet(v, st) { if (st.ph === "bet") { vib(+v === bank(pid) ? [60, 60, 200] : 20); send(st, +v); } },
     buzz(_, st) { vib(80); send(st, 1); }, ready() { cmd("ready", "", pid); }, decade(v) { decade = v; }, theme(v) { vib(30); decade = ""; cmd("theme", v, pid); }, pass() { cmd("pass", "", pid); }, give() { vib(40); cmd("give", "", pid); },
     pen(v) { pen = v; }, size() { size = size > 10 ? 7 : 20; }, undo() { strokes.pop(); redraw(); save(false); }, drawn() { if (!strokes.length) return; clearTimeout(saveT); save(true); }, peek() {},
@@ -298,6 +376,8 @@ const Player = (() => {
     if (t === "dort") { K.hold = true; return; }
     if (t === "dit") { if (K.i == null || K.hit) return; K.hit = true; if (st.d.plan[K.i] === "1") { K.sum += Math.round(performance.now() - K.at); el.className = "kpad go"; el.textContent = "Oui !"; } else { K.err++; el.className = "kpad faute"; el.textContent = "RATÉ ! Il n'a rien dit."; vib(250); } return; }
     if (t === "chrono") { if (!K.t) { K.t = performance.now(); el.textContent = "Stop"; el.className = "kpad"; vib(30); return; } if (performance.now() - K.t < 400) return; const ms = performance.now() - K.t; kr(Math.round(Math.abs(ms - 10000)), "Tu as tenu " + sec(ms)); }
+    if (t === "trou") { const i = K.show; if (i == null || i < 0 || +st.d.plan[i * 2] !== +el.dataset.v) return; const bad = st.d.plan[i * 2 + 1] === "1"; K.hitI = i; K.n += bad ? -2 : 1; vib(bad ? 250 : 20); const s = $("#ts"); if (s) s.textContent = bad ? "Pas le Père Noël ! Score : " + K.n : "Score : " + K.n; return; }
+    if (t === "laby") { const [c, p] = labAt(e); if (c !== K.c) return; K.drag = p; return; }
     if (t === "encre") { if (el.dataset.v === st.d.plan[K.i * 2 + 1]) { vib(15); if (++K.i >= 7) { const ms = Math.round(performance.now() - K.t + K.pen); kr(ms, "Terminé en " + sec(ms)); } } else { K.pen += 2000; vib(200); el.classList.add("bad"); setTimeout(() => el.classList.remove("bad"), 250); return; } }
     if (t === "nb") { if (+el.dataset.v === K.n) { vib(12); if (++K.n > 12) { const ms = Math.round(performance.now() - K.t + K.pen); kr(ms, "Terminé en " + sec(ms)); } } else if (+el.dataset.v > K.n) { K.pen += 1000; vib(200); el.classList.add("bad"); setTimeout(() => el.classList.remove("bad"), 250); return; } }
     if (t === "pfc") { vib(30); K.m = (K.m || "") + el.dataset.v; if (K.m.length === 3) kr(K.m, K.m.split("").map((k) => PFC[+k]).join(" ")); }
@@ -305,7 +385,22 @@ const Player = (() => {
     if (t === "cell") { if (+el.dataset.v === K.odd) { const ms = Math.round(performance.now() - K.t + K.pen); kr(ms, "Trouvé en " + sec(ms)); } else if (!el.classList.contains("bad")) { K.pen += 2000; el.classList.add("bad"); vib(120); } }
     render();
   });
-  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { K.hold = false; });
+  /* labyrinthe : case sous le doigt, puis déplacement de case en case */
+  const labAt = (e) => { const r = $("#laby").getBoundingClientRect(), z = Math.min(r.width / (LAB.w * 10 + 2), r.height / (LAB.h * 10 + 2)), x = (e.clientX - r.left - (r.width - (LAB.w * 10 + 2) * z) / 2) / z - 1, y = (e.clientY - r.top - (r.height - (LAB.h * 10 + 2) * z) / 2) / z - 1; return [labCell(x, y), [x, y]]; };
+  const labCell = (x, y) => (x < 0 || y < 0 || x >= LAB.w * 10 || y >= LAB.h * 10 ? -1 : Math.floor(y / 10) * LAB.w + Math.floor(x / 10));
+  document.addEventListener("pointermove", (e) => {
+    const st = DATA().st; if (!K.drag || K.sent || !st || st.ph !== "kplay" || st.paused || !$("#laby")) return; e.preventDefault();
+    const [, p] = labAt(e), o = K.drag, n = Math.max(1, Math.ceil(Math.hypot(p[0] - o[0], p[1] - o[1]) / 2)), pl = st.d.plan, w = LAB.w;
+    for (let i = 1; i <= n; i++) {
+      const c = labCell(o[0] + ((p[0] - o[0]) * i) / n, o[1] + ((p[1] - o[1]) * i) / n), a = K.c; if (c === a) continue;
+      const open = c < 0 ? false : (c === a + 1 && a % w < w - 1 && +pl[a] & 1) || (c === a - 1 && a % w > 0 && +pl[c] & 1) || (c === a + w && +pl[a] & 2) || (c === a - w && +pl[c] & 2);
+      if (!open) { K.drag = null; K.pen += 1000; vib(200); $("#lt").textContent = "Aïe, un mur ! Repose le doigt sur le traîneau"; break; }
+      K.c = c; $("#lt").textContent = "Continue…"; if (c === w * LAB.h - 1) { const ms = Math.round(performance.now() - K.t + K.pen); K.drag = null; kr(ms, "Arrivé en " + sec(ms)); return render(); }
+    }
+    const l = $("#luge"); if (l) { l.setAttribute("x", (K.c % w) * 10 + 5); l.setAttribute("y", Math.floor(K.c / w) * 10 + 8.2); }
+    if (K.drag) K.drag = p;
+  }, { passive: false });
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { K.hold = false; K.drag = null; });
   return { render, act: (a, v) => { if (A[a]) { A[a](v, DATA().st || {}); render(); } } };
 })();
 
@@ -314,7 +409,7 @@ const MJ = (() => {
   const b = (a, v, t, c) => `<button class="btn ${c || ""}" data-a="${a}" data-v="${esc(v || "")}">${t}</button>`;
   const conf = (a, v, t, c) => b(sure === a + v ? a : "sure", sure === a + v ? v : a + v, sure === a + v ? "Appuie encore pour confirmer" : t, c || "ghost");
   let jn = null, jnKey = "";                                      // tri des réponses : première réponse à regrouper
-  const LABEL = { tri: "C'est bon, afficher à la TV", bid: "Adjugé !", prove: "Arrêter le chrono", intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", stop: "Voir les temps", bet: "Fermer les paris", chest: "Fermer le coffre", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
+  const LABEL = { role: "Commencer les missions", mission: "Voir le résultat", bilan: "Continuer", voir: "Commencer les échanges", tour: "Garder le cadeau, au suivant", indice: "Indice suivant", tri: "C'est bon, afficher à la TV", bid: "Adjugé !", prove: "Arrêter le chrono", intro: "Lancer l'épreuve", write: "Fin des mensonges", draw: "Fin des dessins", choose: "Voir la vérité", guess: "Voir la réponse", vote: "Voir le résultat", answer: "Voir la réponse", talk: "Passer au vote", scores: "Retour au menu", ready: "Lancer le chrono", act: "Terminer ce tour", zoom: "Donner la réponse", arm: "Allumer la mèche", stop: "Voir les temps", bet: "Fermer les paris", chest: "Fermer le coffre", theme: "Finir le blind test", load: "Relancer la recherche", listen: "Donner la réponse", show: "Passer aux réponses", repeat: "Fin des réponses", kintro: "Lancer tout de suite", kplay: "Terminer le défi", tirage: "Passer au suivant", cast: "Retour au menu", tick: "Faire exploser" };
   const info = (t, s) => `<div class="info"><small>${t}</small><b>${s}</b></div>`;
   const judge = () => `<div class="duo">${b("judge", "1", "Bonne réponse", "good")}${b("judge", "0", "Raté", "bad")}</div>`;
   function control(st) {
@@ -332,6 +427,11 @@ const MJ = (() => {
         + l.map((g, i) => `<div class="tri ${g.no ? "non" : ""} ${jn === i ? "sel" : ""}"><b>${esc(g.t)}</b><small>${g.by.split(",").map((x) => esc(pname(x))).join(", ")}</small><div>${jn === null ? `<button data-a="tri" data-v="no|${i}">${g.no ? "Accepter" : "Refuser"}</button>${l.length > 1 ? `<button data-a="tjoin" data-v="${i}">Regrouper</button>` : ""}` : `<button data-a="tjoin" data-v="${i}">${jn === i ? "Annuler" : "Avec celle-ci"}</button>`}</div></div>`).join("") + (l.length ? b("tri", "zero", "Tout remettre comme au départ", "link") : "");
     }
     if (st.g === "enchere" && d.deck && st.ph !== "scores") h += info("Thème", "Des " + esc(d.deck[st.i])) + (d.who ? info(["bid"].includes(st.ph) ? "Meilleure offre" : "Pari", esc(pname(d.who)) + " : " + d.top) : "") + (["prove", "last"].includes(st.ph) ? `<p class="won petit">${d.n} <small>sur ${d.top}</small></p>${b("compte", "1", "+1, réponse valable", "good compte")}${d.n ? b("compte", "-1", "Retirer 1", "alt") : ""}` : "") + (st.ph === "last" ? `<p>Temps écoulé. Tu tranches :</p><div class="duo">${b("judge", "1", "Pari tenu", "good")}${b("judge", "0", "Pari raté", "bad")}</div>` : "");
+    if (st.g === "traitre" && d.tr && st.ph !== "scores") h += info("Le traître", esc(pname(d.tr))) + (st.ph === "bilan" ? `<p>Laisse-les discuter, puis continue.</p>` : "");
+    if (st.g === "poker" && st.ph === "bet" && d.cards) h += info("Les cartes", Object.keys(d.cards).filter((id) => players()[id]).map((id) => esc(pname(id)) + " " + d.cards[id]).join(", "));
+    if (st.g === "cadeaux" && d.g && st.ph !== "scores") h += info("Les cadeaux", Object.keys(d.g).filter((id) => players()[id]).map((id) => esc(pname(id)) + " " + GIFTS[d.g[id]][0]).join(", ")) + (st.ph === "tour" ? `<p>C'est à ${esc(pname(d.who))} de choisir.</p>` : "");
+    if (st.g === "suis" && d.deck && st.ph !== "scores") h += info("La réponse", esc(d.deck[st.i].n)) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé, pour ${5 - d.k} point${d.k < 4 ? "s" : ""}.</p>` + judge() : "");
+    if (st.g === "plus" && d.qs && st.ph === "answer") h += info("La réponse", esc(d.qs[d.k][plusGood(d.qs[d.k]) === "a" ? 1 : 3]));
     if (st.g === "memoire" && d.k != null && st.ph === "answer") h += info("La réponse", esc(d.qs[d.k].r[+d.qs[d.k].good]));
     if (st.g === "vf" && d.deck && st.ph !== "scores") h += info("La réponse", d.deck[st.i].v ? "Vrai" : "Faux") + `<p>${esc(d.deck[st.i].x)}</p>`;
     if (st.g === "blind" && st.ph === "theme") { const past = String(d.past || "").split(","); const seen = String(DATA().btq || "").split(","), rest = st.pl.filter((id) => players()[id] && !seen.includes(id) && id !== d.chef); h += (d.tour ? `<p class="ok1">Tout le monde est passé. Tu peux finir, ou repartir pour un tour.</p>` : "") + info("Au tour de", esc(pname(d.chef))) + (rest.length ? `<p>Il reste ensuite : ${rest.map((id) => esc(pname(id))).join(", ")}.</p>` : "<p>Dernier passage du tour.</p>") + b("autre", "", "Passer à un autre joueur", "alt") + `<h2>Choisir à sa place</h2>` + themePick(past); }
@@ -345,11 +445,11 @@ const MJ = (() => {
     if (st.g === "coul" && d.seq && st.ph !== "scores") h += info("La suite", d.seq.split("").map((c) => `<i class="mini c${c}">${PADS[c]}</i>`).join(""));
     if (st.g === "impo" && d.deck && st.ph !== "scores") h += info("Mot secret", esc(d.deck[st.i])) + info("Imposteur", esc(pname(d.imp))) + (st.ph === "last" ? `<p>${esc(pname(d.imp))} a-t-il ou elle deviné le mot ?</p>` + judge() : "");
     if (st.g === "zoom") h += st.ph === "intro" ? (DATA().films ? info("Images prêtes sur la TV", DATA().films) : `<p class="err">Aucune photo. Sur la TV, clique sur « Chercher les photos », attends un peu, puis lance l'épreuve.</p>`) : d.deck && st.ph !== "scores" ? info("L'objet", esc(d.deck[st.i])) + (st.ph === "buzz" ? `<p>${esc(pname(d.who))} a buzzé.</p>` + judge() : "") : "";
-    if (st.g === "mime" && st.ph === "act") h += info(esc(pname(d.who)) + " mime", esc(d.words[d.k])) + `<p>Qui a trouvé ?</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.who).map((id) => `<button data-a="found" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` + b("pass", "", "Passer ce mot", "alt");
+    if (["mime", "bruit"].includes(st.g) && st.ph === "act") h += info(esc(pname(d.who)) + (st.g === "bruit" ? " doit faire" : " mime"), esc(d.words[d.k])) + `<p>Qui a trouvé ?</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.who).map((id) => `<button data-a="found" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` + b("pass", "", "Passer ce mot", "alt");
     if (st.g === "bombe" && st.ph === "tick") h += info("La bûche est chez", esc(pname(d.who)));
     if (st.g === "kr") { const a = attack(st); h += info("Défi du Krampus", esc(a.name)) + `<p>${esc(a.rule)}</p>` + (a.id === "compte" && st.ph === "kplay" ? info("Nombre de cadeaux", d.n) : "") + (a.id === "ordre" && st.ph === "kplay" ? info("L'ordre", esc(d.o)) + `<p>${d.l1 ? esc(pname(d.l1)) + " est premier : +" + KRAMPUS.win[0] + ". Qui était le deuxième ?" : "Qui a obéi en premier ?"}</p><div class="choices">${st.pl.filter((id) => players()[id] && id !== d.l1).map((id) => `<button data-a="rapide" data-v="${id}">${pface(id)}<b>${esc(pname(id))}</b></button>`).join("")}</div>` : ""); }
     const ask = ASK.includes(st.ph);
-    if (ask && d.a !== "ordre") { const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && !(st.ph === "guess" && id === d.who) && !(st.ph === "repeat" && !alive(st).includes(id)) && !(box[id] && (st.ph !== "draw" || box[id].ok))); h += `<p>${l.length ? "On attend " + l.map((id) => esc(pname(id))).join(", ") + "." : "Tout le monde a répondu."}</p>`; }
+    if (ask && d.a !== "ordre") { const box = inputs(st.key), l = (st.pl || []).filter((id) => players()[id] && !(st.ph === "guess" && id === d.who) && !((st.ph === "repeat" || st.g === "plus") && !alive(st).includes(id)) && !(st.ph === "mission" && !d.teams[d.k].split(",").includes(id)) && !(box[id] && (st.ph !== "draw" || box[id].ok))); h += `<p>${l.length ? "On attend " + l.map((id) => esc(pname(id))).join(", ") + "." : "Tout le monde a répondu."}</p>`; }
     const need = ["last", "buzz"].includes(st.ph);
     return `<div class="rhead"><h1>${esc(g.name)}</h1>${clock(st)}</div>${h}${need ? "" : b("next", "", d.a === "ordre" && st.ph === "kplay" ? (d.l1 ? "Personne d'autre" : "Annuler, personne ne gagne") : (st.g === "memoire" && st.ph === "arm" ? "Montrer la scène" : ["onde", "seul"].includes(st.g) && st.ph === "write" ? "Fin des réponses" : LABEL[st.ph]) || "Suite", "big")}
       ${st.ends || st.ph === "tick" ? b("pause", "", st.paused ? "Reprendre" : "Pause", "alt") : ""}${st.ph === "scores" ? "" : conf("stop", "", st.g === "kr" ? "Renvoyer le Krampus" : "Arrêter " + (st.g === "tir" ? "le tirage" : "cette épreuve"))}`;
