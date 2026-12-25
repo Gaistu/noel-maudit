@@ -57,7 +57,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
 </style>
 </head>
 <body>
-<main id="wait"><p class="c" style="margin:auto">Connexion…</p></main>
+<main id="wait"><div style="margin:auto;display:grid;gap:16px" class="c"><p>Connexion…</p><button class="btn" id="retry" hidden>Réessayer</button></div></main>
 
 <main id="start" hidden>
   <h1>Buzzers</h1>
@@ -283,6 +283,8 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   addEventListener("keydown", (e) => { if (e.code === "Space" && !$("#play").hidden && !e.repeat) { e.preventDefault(); hit(); } });
   addEventListener("contextmenu", (e) => { if (!$("#play").hidden) e.preventDefault(); });
   window.__buz = { order, store, SND, ANI, kit, play, pts };
+  $("#retry").onclick = () => location.reload();
+  setTimeout(() => { if (!store.ready && !store.denied) { $("#wait p").textContent = "La connexion n'aboutit pas. Vérifie ton réseau, coupe un éventuel VPN ou bloqueur de publicités, puis réessaie."; $("#retry").hidden = false; } }, 9000);
   store.onChange = render; store.start(); setInterval(render, 3000); setInterval(alive, 10000); setTimeout(alive, 2500);
 })();
 </script>

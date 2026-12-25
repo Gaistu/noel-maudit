@@ -48,9 +48,9 @@ function createStore(base, room) {
   /* ----- lecture : flux temps réel -----
      Un navigateur n'accepte que 6 connexions permanentes vers un même serveur. Les onglets d'un même
      navigateur s'en partagent donc une seule : un onglet « chef » la tient et relaie tout aux autres.
-     S'il est fermé, un autre prend sa place. Sur un téléphone, il n'y a qu'un onglet : il est son propre chef. */
+     S'il est fermé, un autre prend sa place. Un téléphone, lui, se connecte toujours directement. */
   const share = "noel " + url("");
-  let bc = null, chief = false, pong = 0;
+  let bc = null, chief = false, pong = 0, live = false, beat = 0, bad = 0;
   const tell = (m) => { if (bc && chief) bc.postMessage(m); };
   function apply(kind, path, data) {
     if (kind === "put") { setAt(path, data); S.ready = true; }
@@ -62,13 +62,31 @@ function createStore(base, room) {
   function connect() {
     if (es) es.close();
     const me = es = new EventSource(url(""));
-    es.addEventListener("open", () => { S.denied = false; state(true); });
-    for (const kind of ["put", "patch"]) es.addEventListener(kind, (e) => { const m = JSON.parse(e.data); apply(kind, m.path, m.data); tell({ t: "ev", kind, path: m.path, data: m.data }); });
+    beat = Date.now();
+    es.addEventListener("open", () => { if (es !== me) return; live = true; beat = Date.now(); S.denied = false; state(true); });
+    es.addEventListener("keep-alive", () => { beat = Date.now(); });
+    for (const kind of ["put", "patch"]) es.addEventListener(kind, (e) => { beat = Date.now(); const m = JSON.parse(e.data); apply(kind, m.path, m.data); tell({ t: "ev", kind, path: m.path, data: m.data }); });
     es.addEventListener("cancel", () => state(false, true));                    // règles Firebase : accès refusé
-    es.addEventListener("error", () => { state(false); if (me.readyState === 2) setTimeout(() => { if (es === me) connect(); }, 2500); });      // fermé : on retente
+    es.addEventListener("error", () => { if (es !== me) return; live = false; state(false); if (me.readyState === 2) setTimeout(() => { if (es === me) connect(); }, 2500); });      // fermé : on retente
+  }
+  /* secours : si le flux en direct ne passe pas (réseau, onglet réveillé, bloqueur…), on relit la base toutes les 2 secondes */
+  async function poll() {
+    try { const r = await fetch(url(""), { cache: "no-store" }); if (r.status === 401 || r.status === 403) { S.denied = true; return notify(); } if (!r.ok) return; const d = await r.json(); if (!live && !queue.length) { S.denied = false; apply("put", "/", d); tell({ t: "ev", kind: "put", path: "/", data: d }); } } catch (e) {}
+  }
+  function watch() {
+    if (!es || live) { bad = 0; return; }
+    if (++bad >= 2) poll();
+    if (bad % 6 === 5) connect();
   }
   function start() {
-    if (!navigator.locks || !window.BroadcastChannel) return connect();
+    setInterval(watch, 2000);
+    /* retour sur la page : si plus rien n'est arrivé depuis 45 s, la connexion est morte, on la rouvre */
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && es && Date.now() - beat > 45000) { live = false; connect(); } });
+    addEventListener("online", () => { if (es && !live) connect(); });
+    /* téléphone : connexion directe, sans dépendre d'un autre onglet que le téléphone a pu endormir */
+    const touch = (q) => window.matchMedia && matchMedia(q).matches;
+    if (!navigator.locks || !window.BroadcastChannel || (touch("(pointer:coarse)") && !touch("(any-pointer:fine)"))) return connect();
+    const t0 = Date.now();
     bc = new BroadcastChannel(share);
     bc.onmessage = ({ data: m }) => {
       if (m.t === "hello") { if (chief) { tell({ t: "pong" }); if (S.ready && m.need) tell({ t: "snap", data: S.data }); } return; }
@@ -83,7 +101,7 @@ function createStore(base, room) {
     const ask = () => {
       if (es) return;
       const t = Date.now(); bc.postMessage({ t: "hello", need: !S.ready });
-      setTimeout(() => { if (es) return; if (pong < t) connect(); else setTimeout(ask, S.ready ? 5000 : 700); }, 5000);
+      setTimeout(() => { if (es) return; if (pong < t || (!S.ready && Date.now() - t0 > 2500)) connect(); else setTimeout(ask, S.ready ? 5000 : 300); }, S.ready ? 5000 : 1500);
     };
     setTimeout(ask, 60);
   }
