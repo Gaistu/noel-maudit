@@ -164,3 +164,12 @@ mark{background:none;color:var(--gold)}
 .huge.gold{color:var(--gold)}.huge.attend{color:var(--mut)}.order .rate{opacity:.45}.order em{font-style:normal;color:var(--green);font:400 calc(2.6*var(--u)) var(--title)}.order em.neg{color:#ff4560}
 .kpad.coffre{font-size:3.2rem;line-height:1.15}.kpad.coffre.go{background:#a87710}.kpad.coffre.attend{background:#3a1c2e}.bets button{min-height:62px}.bets button:last-child{border-color:var(--blood)}
 .tv #app{grid-template-columns:minmax(0,1fr)}
+
+/* Longueur d'onde · Seul au monde · Enchères · Mémoire · quatre défis du Krampus */
+.gifts.scene{width:100%;height:100%}.gifts.petite{width:calc(60*var(--u));height:calc(22*var(--u));font-size:calc(3.2*var(--u))}.vs.gros{font-size:calc(2.6*var(--u));justify-content:center}
+.encheres{grid-template-rows:none;grid-auto-rows:1fr}.encheres button{background:#7a4d0c}.encheres button span{font-size:1.3em}.coups{text-align:center;font-size:2.4rem}
+.tri{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:12px 14px;display:grid;gap:4px}.tri b{font-size:1.2rem;overflow-wrap:anywhere}.tri small{color:var(--mut)}.tri div{display:flex;gap:8px;margin-top:6px}.tri button{flex:1;min-height:46px;border:1px solid var(--line);border-radius:4px;background:#2b1020}.tri.non{border-color:#5c1020}.tri.non b{text-decoration:line-through;color:var(--mut)}.tri.sel{border-color:var(--gold)}
+.won.petit{font-size:4.6rem;margin:0}.won.petit small{font-size:.4em;color:var(--mut)}.btn.compte{min-height:92px;font-size:1.4rem;touch-action:manipulation}
+.piege{font:900 4.6rem/1 system-ui,sans-serif;text-align:center;margin:auto 0}.encres{display:grid;grid-template-columns:1fr 1fr;gap:12px;touch-action:none}.encres button{min-height:96px;border:2px solid var(--line);border-radius:8px;background:#2a2230;color:#fff;font:700 1.4rem system-ui,sans-serif}.encres .bad,.nbs .bad{background:#c4001f!important;opacity:1!important}
+.grid.nbs{grid-template-columns:repeat(3,1fr);gap:10px;touch-action:none}.nbs button{font-size:2.2rem;aspect-ratio:1.15}.nbs .fait{opacity:.15}
+.tube{flex:1;min-height:40dvh;width:46%;margin:0 auto;border:4px solid var(--gold);border-radius:14px;background:#12060f;position:relative;overflow:hidden}.tube i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#a30d27,#ff4560)}.kpad.court{flex:none;min-height:22dvh}

@@ -91,10 +91,17 @@ const TV = (() => {
   const board = (rows) => `<ol class="board">${rows.map((r, i) => `<li style="--i:${i}"><span class="pos">${r.pos}</span>${pface(r.id)}<b>${esc(pname(r.id))}</b><strong>${r.n}</strong></li>`).join("")}</ol>`;
   const films0 = () => `<div class="films">${films.length > 7 ? `<span>${films.length} photos prêtes</span>` : `<button class="tvbtn" data-tv="web" ${busy ? "disabled" : ""}>Chercher les photos</button><span>${hunt || (films.length ? "Il faut au moins 8 photos." : "Aucune photo pour l'instant.")}</span>`}</div>`;
 
+  /* Même longueur d'onde · Le Seul au monde */
+  function mots(st, how) {
+    const th = `<p class="q">${esc(st.d.deck[st.i][0].toUpperCase() + st.d.deck[st.i].slice(1))}</p>`, g = st.d.grp || [];
+    if (st.ph === "write") return `<div class="ask">${th}<p class="lead">${how}</p></div>`;
+    if (st.ph === "tri") return `<div class="ask">${th}<p class="lead">Le maître du jeu vérifie vos réponses. Soyez gentils avec lui.</p></div>`;
+    return `<div class="ask">${th.replace('"q"', '"q sm"')}${g.length ? `<ul class="opts rev">${g.map((x, i) => { const ids = x.by.split(","), n = Math.max(0, ...ids.map((id) => (st.d.won || {})[id] || 0)); return `<li style="--i:${i}" class="${x.no ? "off" : n ? "true" : ""}"><div>${esc(x.t)}<small>${x.no ? "Refusé" : n ? plus(n) + (ids.length > 1 ? " chacun" : "") : "0 point"}</small></div><span class="vs">${ids.map(pface).join("")}</span></li>`; }).join("")}</ul>` : `<p class="lead">Aucune réponse. Même le Krampus a honte.</p>`}</div>`;
+  }
   const V = {
     lobby() {
       const n = pids().length, qr = !ESSAI && /gaistu\.github\.io$/.test(location.hostname), addr = (location.host + location.pathname).replace(/index\.html$/, "").replace(/\/$/, "") + (ESSAI ? "/?salle=essai" : "");
-      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">${["Zéro", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix", "Onze", "Douze", "Treize"][GAMES.length] || GAMES.length} épreuves. Un Krampus. Une seule personne aura le droit de reprendre du dessert.</p>
+      return `<div class="lobby"><div class="l-art"><img src="mj.webp" alt=""></div><div class="l-txt"><h1>Noël<br>Maudit</h1><p class="lead">${["Zéro", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix", "Onze", "Douze", "Treize", "Quatorze", "Quinze", "Seize", "Dix-sept", "Dix-huit", "Dix-neuf", "Vingt"][GAMES.length] || GAMES.length} épreuves. Un Krampus. Une seule personne aura le droit de reprendre du dessert.</p>
         <div class="join">${qr ? `<img class="qr" src="qr.svg" alt="QR code du jeu">` : ""}<div><p>${qr ? "Scanne avec ton téléphone, ou va sur" : "Sur ton téléphone, va sur"}</p><b>${esc(addr)}</b><p class="cnt">${n ? n + (n > 1 ? " invités sont entrés" : " invité est entré") : "Personne n'a encore osé entrer"}</p></div></div></div></div>`;
     },
     intro(st) {
@@ -119,13 +126,13 @@ const TV = (() => {
         if (a.id === "compte") return `<div class="gifts" id="gifts">${gifts(st)}</div>`;
         if (a.id === "ordre") return `<div class="ask"><p class="lead">Le Krampus ordonne :</p><p class="q ordre">${esc(st.d.o)}</p><p class="lead">Les plus rapides gagnent. ${st.d.l1 ? esc(pname(st.d.l1)) + " est premier !" : "Vite !"}</p></div>`;
         if (a.id === "dort") return `<div class="ask"><img class="dodo" id="dodo" src="krampus.webp" alt=""><p class="q" id="dodot">Chut…</p></div>`;
-        return `<div class="ask"><p class="q">${{ pet: "Ça sent bizarre ici… Qui a pété ?", dinde: "Attrapez cette dinde !", dit: "Krampus a dit…", reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus" }[a.id]}</p><p class="lead">${a.id === "pet" ? "Votez en secret. Les coupables accusent toujours les premiers." : a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
+        return `<div class="ask"><p class="q">${{ pet: "Ça sent bizarre ici… Qui a pété ?", dinde: "Attrapez cette dinde !", dit: "Krampus a dit…", reflexe: "Attends le vert…", martele: "Tape ! Tape ! Tape !", intrus: "Trouve l'intrus", chrono: "Dix secondes, pas une de plus", piege: "Ne lis pas, regarde", suite: "De 1 à 12, vite !", pfc: "Qui battra le Krampus ?", jauge: "Pas une goutte à côté" }[a.id]}</p><p class="lead">${a.id === "pet" ? "Votez en secret. Les coupables accusent toujours les premiers." : a.id === "chrono" ? "Compter à voix haute pour embrouiller les autres est autorisé." : "Tout se passe sur ton téléphone."}</p></div>`;
       }
       const r = st.d.res || [], w = st.d.mini || {}, guilty = a.id === "pet" ? r.filter((x) => x.raw > 1 && x.raw === r[0].raw).map((x) => x.id) : [], best = a.id === "pet" ? guilty : Object.keys(w).filter((id) => w[id] === KRAMPUS.win[0]), mr = miniRank().filter((x) => x.n > 0), fr = (n) => (n / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " s";
-      const lab = (v) => a.id === "ordre" ? "" : a.id === "pet" ? v + " voix" : v == null ? "Rien" : a.id === "dit" ? (Math.floor(v / 1e5) ? Math.floor(v / 1e5) + " erreur" + (v >= 2e5 ? "s" : "") : "Sans faute") : a.id === "dinde" && v >= 5e5 ? Math.round((1e6 - v) / 1000) + " sur 10" : a.id === "dort" ? (v >= 5e5 ? Math.round((1e6 - v) / 1000) + " %" : "Volé en " + fr(v)) : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
-      return `<div class="krrev"><div><div class="big-face hot">${best.length ? pface(best[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${a.id === "pet" ? (guilty.length > 1 ? "Un coup monté à " + guilty.length : guilty.length ? "C'était " + esc(pname(guilty[0])) : "Le mystère reste entier") : best.length ? esc(pname(best[0])) + " bat le Krampus" : "Le Krampus repart bredouille"}</h1>${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : a.id === "pet" ? `<p class="lead">Ceux qui l'ont accusé gagnent ${KRAMPUS.win[1]} points.</p>` : ""}
+      const lab = (v) => a.id === "ordre" ? "" : a.id === "pfc" ? (v == null ? "Rien" : v + " sur 3") : a.id === "jauge" && v != null ? (v >= 9999 ? "Débordé" : (100 - v / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %") : a.id === "pet" ? v + " voix" : v == null ? "Rien" : a.id === "dit" ? (Math.floor(v / 1e5) ? Math.floor(v / 1e5) + " erreur" + (v >= 2e5 ? "s" : "") : "Sans faute") : a.id === "dinde" && v >= 5e5 ? Math.round((1e6 - v) / 1000) + " sur 10" : a.id === "dort" ? (v >= 5e5 ? Math.round((1e6 - v) / 1000) + " %" : "Volé en " + fr(v)) : a.id === "martele" ? -v + " coups" : a.id === "compte" ? v + " cadeaux" : a.id === "chrono" ? "à " + fr(v) + " près" : v >= 9999 && a.id === "reflexe" ? "Trop tôt" : fr(v);
+      return `<div class="krrev"><div><div class="big-face hot">${best.length ? pface(best[0]) : `<i class="face"><img src="krampus.webp" alt=""></i>`}</div><h1>${a.id === "pet" ? (guilty.length > 1 ? "Un coup monté à " + guilty.length : guilty.length ? "C'était " + esc(pname(guilty[0])) : "Le mystère reste entier") : best.length ? best.map((id) => esc(pname(id))).join(" et ") + (best.length > 1 ? " battent" : " bat") + " le Krampus" : a.id === "pfc" ? "Personne ne fait trois sur trois" : "Le Krampus repart bredouille"}</h1>${a.id === "pfc" ? `<p class="lead">Le Krampus a joué</p><p class="q">${String(st.d.plan).split("").map((k) => PFC[+k]).join(" ")}</p>` : ""}${a.id === "compte" ? `<p class="lead">Il y avait <mark>${st.d.n} cadeaux</mark>.</p>` : a.id === "pet" ? `<p class="lead">Ceux qui l'ont accusé gagnent ${KRAMPUS.win[1]} points.</p>` : ""}
           ${mr.length ? `<div class="krmini"><h2>Mini classement</h2><p>${mr.map((x) => `<span>${x.pos}. ${esc(pname(x.id))} <b>${x.n}</b></span>`).join("")}</p></div>` : ""}</div>
-        <ol class="board">${r.map((x, i) => `<li style="--i:${i}"><span class="pos">${i + 1}</span>${pface(x.id)}<b>${esc(pname(x.id))}</b><span class="kv">${lab(x.raw)} ${gain(w, x.id)}</span></li>`).join("")}</ol></div>`;
+        <ol class="board">${r.map((x, i) => `<li style="--i:${i}"><span class="pos">${i + 1}</span>${pface(x.id)}<b>${esc(pname(x.id))}</b><span class="kv">${x.mv ? x.mv.split("").map((k) => PFC[+k]).join("") + " " : ""}${lab(x.raw)} ${gain(w, x.id)}</span></li>`).join("")}</ol></div>`;
     },
     faux(st) {
       const c = st.d.deck[st.i], hole = (t) => esc(c.q).replace("____", t);
@@ -207,6 +214,24 @@ const TV = (() => {
       }
       return `<div class="ask"><div class="big-face hot"><i class="face"><img src="krampus.webp" alt=""></i></div><p class="q">Le coffre se ferme à ${chest(st.d.shut)} point${chest(st.d.shut) > 1 ? "s" : ""} !</p><div class="order est">${(st.d.list || []).map((x, i) => `<div style="--i:${i}" class="${x.v ? "" : "rate"}">${pface(x.id)}<b>${esc(pname(x.id))}</b>${x.v ? `<em>${plus(x.v)}</em>` : "<span>0</span>"}</div>`).join("")}</div></div>`;
     },
+    onde: (st) => mots(st, "Écrivez tous la même chose, sans vous parler."),
+    seul: (st) => mots(st, "Écris une réponse que personne d'autre n'aura."),
+    enchere(st) {
+      const d = st.d, th = esc(d.deck[st.i]), who = d.who ? esc(pname(d.who)) : "";
+      if (st.ph === "bid") return `<div class="ask"><p class="lead">Combien pouvez-vous en citer en 30 secondes ?</p><p class="q">Des ${th}</p>${d.who ? `<p class="num">${d.top}</p><p class="lead">${who} mène. Qui dit mieux ?</p>` : `<p class="lead">Lancez les enchères sur votre téléphone.</p>`}</div>`;
+      if (st.ph === "ready") return `<div class="ask"><div class="big-face">${pface(d.who)}</div><p class="q">Adjugé ! ${who} doit citer ${d.top} ${th}.</p><p class="lead">Lance le chrono depuis ton téléphone quand tu es prêt.</p></div>`;
+      if (st.ph === "prove") return `<div class="ask"><p class="lead">${who} cite des ${th}</p><p class="huge">${d.n}</p><p class="q">sur ${d.top}</p></div>`;
+      if (st.ph === "last") return `<div class="ask"><p class="q">Temps écoulé !</p><p class="num">${d.n} <small>sur ${d.top}</small></p><p class="lead">Le maître du jeu tranche.</p></div>`;
+      return !d.who ? `<div class="ask"><p class="q">Personne n'a osé.</p><p class="lead">Le Krampus est déçu.</p></div>` : `<div class="ask"><div class="big-face ${d.ok ? "caught" : "dead"}">${pface(d.who)}</div><p class="verdict ${d.ok ? "v" : "f"}">${d.ok ? "Pari tenu" : "Pari raté"}</p><p class="lead">${who} avait promis ${d.top} ${th}. ${d.ok ? "4 points !" : "1 point pour tous les autres."}</p></div>`;
+    },
+    memoire(st) {
+      const d = st.d, q = (d.qs || [])[d.k];
+      if (st.ph === "arm") return `<div class="ask"><p class="q">Ouvrez grand les yeux</p><p class="lead">La scène va rester 10 secondes. Rangez les appareils photo.</p></div>`;
+      if (st.ph === "show") return sceneHtml(d.sc);
+      if (st.ph === "answer") return `<div class="ask"><p class="lead">Question ${d.k + 1} sur 3</p><p class="q">${esc(q.q)}</p><ul class="opts">${q.r.map((t, i) => `<li style="--i:${i}">${esc(t)}</li>`).join("")}</ul></div>`;
+      const w = Object.keys(d.won || {});
+      return `<div class="ask"><p class="q sm">${esc(q.q)}</p><p class="q"><mark>${esc(q.r[+q.good])}</mark></p>${d.k === 2 ? sceneHtml(d.sc, "petite") : ""}<div class="vs gros">${w.map(pface).join("") || `<p class="lead">Personne n'a trouvé.</p>`}</div></div>`;
+    },
     mise(st) {
       const d = st.d, li = (rev) => `<ul class="opts ${rev ? "rev" : ""}">${d.r.map((t, i) => `<li style="--i:${rev ? 0 : i}" class="${rev ? (String(i) === d.good ? "true" : "off") : ""}"><span>${esc(t)}</span>${rev ? `<span class="vs">${Object.keys(d.votes || {}).filter((id) => d.votes[id] === String(i)).map(pface).join("")}</span>` : ""}</li>`).join("")}</ul>`;
       if (st.ph === "bet") return `<div class="ask"><p class="lead">Une seule question. Son thème :</p><p class="q">${esc(d.t)}</p><p class="lead">Combien de tes points es-tu prêt à risquer ? Mise en secret sur ton téléphone.</p></div>`;
@@ -267,7 +292,7 @@ const TV = (() => {
   }
   let prev = "", lastCh = "";
   function sound(st) {
-    const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act" || st.ph === "chest") S.pop(); return; } prev = k;
+    const k = (st.key || "") + st.ph; if (k === prev) { if (st.g === "bombe" || st.ph === "act" || ["chest", "bid", "prove", "tri"].includes(st.ph)) S.pop(); return; } prev = k;
     ({ stop: () => {}, chest: () => {}, show: () => {}, listen: () => {}, load: S.pop, theme: S.pop,  repeat: S.pop, kintro: S.evil, tirage: S.pop, cast: S.good, intro: S.bell, buzz: S.buzz, boom: S.boom, reveal: st.g === "coffre" ? S.boom : st.g === "blind" ? () => {} : st.g === "coul" && !st.d.fin ? S.pop : S.good, scores: S.good, final: S.good, recap: S.bell, last: S.evil }[st.ph] || (st.ph === "lobby" ? S.pop : S.go))();
   }
   function frame() {

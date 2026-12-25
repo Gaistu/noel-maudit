@@ -34,6 +34,29 @@ const Engine = (() => {
   const nextRound = (fn) => { cur = Object.assign({}, cur, { i: cur.i + 1 }); cur.i < cur.d.deck.length ? fn() : over(); };
   const tally = (st) => { const c = {}; for (const id of here(st)) { const v = val(st, id); if (v != null) c[v] = (c[v] || 0) + 1; } return c; };
 
+  /* jeux où l'on écrit un mot : réponses identiques regroupées, puis tri par le maître du jeu
+     grp = [{ t: texte, by: "joueur,joueur", no: 1 si refusée }] */
+  function mots(id, score) {
+    const root = (s) => (norm(s) || String(s).toLowerCase().trim()).split(" ").map((w) => (w.length > 3 ? w.replace(/[sx]$/, "") : w)).join("");
+    const build = (st, key) => { const l = []; for (const p of here(st)) { const t = String((inputs(key)[p] || {}).v || "").trim(); if (!t) continue; const g = l.find((x) => root(x.t) === root(t)); if (g) g.by += "," + p; else l.push({ t, by: p }); } return l; };
+    return {
+      begin() { go("write", game(id).secs, { deck: pick(id, CONTENT[id], game(id).rounds) }); },
+      next(st) {
+        if (st.ph === "write") go("tri", 0, { box: st.key, grp: build(st, st.key) });
+        else if (st.ph === "tri") { const grp = (st.d.grp || []).slice().sort((a, b) => (a.no || 0) - (b.no || 0) || b.by.split(",").length - a.by.split(",").length); go("reveal", 0, { grp, won: award(score(grp.filter((g) => !g.no))) }); }
+        else nextRound(() => go("write", game(id).secs, { grp: null, box: null, won: null }));
+      },
+      cmd(st, type, arg) {
+        if (type !== "tri" || st.ph !== "tri") return;
+        const [k, a, b] = String(arg).split("|"); let l = (st.d.grp || []).map((g) => Object.assign({}, g));
+        if (k === "no" && l[a]) l[a].no = l[a].no ? null : 1;
+        if (k === "join" && l[a] && l[b] && a !== b) { l[b].t += " / " + l[a].t; l[b].by += "," + l[a].by; l.splice(+a, 1); }
+        if (k === "zero") l = build(st, st.d.box);
+        put(Object.assign({}, cur, { d: Object.assign({}, cur.d, { grp: l }) }));
+      },
+    };
+  }
+
   const E = {
     /* ---------- Le Faussaire ---------- */
     faux: {
@@ -294,6 +317,57 @@ const Engine = (() => {
         } else nextRound(() => this.start({}));
       },
     },
+    /* ---------- Même longueur d'onde · Le Seul au monde ---------- (le maître du jeu trie avant l'affichage) */
+    onde: mots("onde", (ok) => { const m = {}; for (const g of ok) { const l = g.by.split(","); if (l.length > 1) l.forEach((id) => (m[id] = Math.min(4, l.length - 1))); } return m; }),
+    seul: mots("seul", (ok) => { const m = {}, l = ok.filter((g) => !g.by.includes(",")); l.forEach((g) => (m[g.by] = l.length === 1 ? 3 : 2)); return m; }),
+    /* ---------- Les Enchères maudites ---------- */
+    enchere: {
+      begin() { this.start({ deck: pick("enchere", CONTENT.enchere, game("enchere").rounds) }); },
+      start(d) { go("bid", game("enchere").bid, Object.assign(d, { top: 0, who: null, n: 0, ok: null, won: null })); },
+      done: () => null,
+      settle(st, ok) {
+        const m = {}; if (ok) m[st.d.who] = 4; else for (const id of here(st)) if (id !== st.d.who) m[id] = 1;
+        go("reveal", 0, { ok: ok ? 1 : 0, won: award(m) });
+      },
+      next(st) {
+        if (st.ph === "bid") st.d.who && players()[st.d.who] ? go("ready", 0) : go("reveal", 0, { who: null });
+        else if (st.ph === "ready") go("prove", game("enchere").secs, { n: 0 });
+        else if (st.ph === "prove") go("last", 0);
+        else if (st.ph === "last") this.settle(st, false);
+        else nextRound(() => this.start({}));
+      },
+      cmd(st, type, arg, from) {
+        if (type === "bid" && st.ph === "bid" && !st.paused && here(st).includes(from) && from !== st.d.who && +arg > st.d.top && +arg <= 60) put(Object.assign({}, cur, { ends: Math.round(store.now() + game("enchere").more * 1000), d: Object.assign({}, cur.d, { top: +arg, who: from }) }));
+        if (type === "ready" && st.ph === "ready" && from === st.d.who) this.next(st);
+        if (type === "compte" && ["prove", "last"].includes(st.ph)) { const n = Math.max(0, st.d.n + +arg); cur = Object.assign({}, cur, { d: Object.assign({}, cur.d, { n }) }); n >= st.d.top ? this.settle(cur, true) : put(cur); }
+        if (type === "judge" && st.ph === "last") this.settle(st, arg === "1");
+      },
+    },
+    /* ---------- Mémoire maudite ---------- */
+    memoire: {
+      begin() { this.start({ deck: Array(game("memoire").rounds).fill("x") }); },
+      /* sc = objets posés "case:objet:x:y:angle" · qs = trois questions sur la scène */
+      scene() {
+        const S = CONTENT.scene, t = shuffle(S.map((_, i) => i)), on = t.slice(0, 7), n = [6, 4, 3, 2, 2, 1, 1], cells = shuffle([...Array(28).keys()]), sc = []; let c = 0;
+        const lab = (i) => S[i][0] + " " + (S[i][3] === "f" ? "Une " : "Un ") + S[i][1], de = (w) => (/^[aeiouyéèê]/i.test(w) ? "d'" : "de ") + w, R = () => Math.round(Math.random() * 40);
+        on.forEach((o, i) => { for (let k = 0; k < n[i]; k++) sc.push([cells[c++], o, R(), R(), R() - 20].join(":")); });
+        const mix = (q, good, bad) => { const r = shuffle([good].concat(bad)); return { q, r: r.map(String), good: String(r.indexOf(good)) }; };
+        const count = (i) => { const near = shuffle([n[i] - 2, n[i] - 1, n[i] + 1, n[i] + 2, n[i] + 3].filter((x) => x > 0)).slice(0, 3), r = near.concat(n[i]).sort((a, b) => a - b); return { q: "Combien " + de(S[on[i]][2]) + "\u00a0?", r: r.map(String), good: String(r.indexOf(n[i])) }; };
+        const one = Math.random() < 0.5 ? 5 : 6, l = shuffle([1, 2, 3, 4]);
+        return { sc: sc.join(","), qs: shuffle([count(l[0]), mix("Quel objet n'était pas dans la scène ?", lab(t[7]), shuffle(on).slice(0, 3).map(lab)),
+          shuffle([count(l[1]), mix("Quel objet était tout seul ?", lab(on[one]), shuffle(on.slice(0, 5)).slice(0, 3).map(lab)), mix("Quel objet était le plus nombreux ?", lab(on[0]), shuffle(on.slice(1, 5)).slice(0, 3).map(lab))])[0]]) };
+      },
+      start(d) { go("arm", 5, Object.assign(d, this.scene(), { k: null, votes: null, won: null })); },
+      next(st) {
+        if (st.ph === "arm") go("show", game("memoire").look);
+        else if (st.ph === "show") go("answer", game("memoire").secs, { k: 0 });
+        else if (st.ph === "answer") {
+          const m = {}, votes = {}; for (const id of here(st)) { const v = val(st, id); if (v == null) continue; votes[id] = v; if (v === st.d.qs[st.d.k].good) m[id] = 2; }
+          go("reveal", st.d.k < 2 ? 7 : 0, { votes, won: award(m, "q" + st.d.k) });
+        } else if (st.d.k < 2) go("answer", game("memoire").secs, { k: st.d.k + 1, votes: null, won: null });
+        else nextRound(() => this.start({}));
+      },
+    },
     /* ---------- La Dernière Mise ---------- */
     mise: {
       begin() { const q = pick("mise", CONTENT.mise, 1)[0], r = shuffle(q.r); go("bet", game("mise").bet, { q: q.q, t: q.t, x: q.x, r, good: String(r.indexOf(q.r[0])) }); },
@@ -359,6 +433,9 @@ const Engine = (() => {
     plan(id) {
       if (id === "dort") { const l = []; for (let t = 0; t < 26000; ) { const a = 1300 + Math.round(Math.random() * 2600), b = 1100 + Math.round(Math.random() * 900); l.push(a, b); t += a + b; } return l.join(","); }
       if (id === "dit") return shuffle([1, 1, 1, 1, 0, 0, 0, 0, Math.random() < 0.5 ? 1 : 0]).join("");
+      if (id === "piege") { let s = ""; for (let i = 0, p = -1; i < 7; i++) { let w = Math.floor(Math.random() * 4), k = Math.floor(Math.random() * 4); while (k === w || k === p) k = Math.floor(Math.random() * 4); p = k; s += w + "" + k; } return s; }
+      if (id === "suite") return shuffle([...Array(12)].map((_, i) => i + 1)).join(",");
+      if (id === "pfc") return [0, 0, 0].map(() => Math.floor(Math.random() * 3)).join("");
       return null;
     },
     end(res, m) { if (Object.keys(m).length) store.set("mini/" + cur.run, m); go("reveal", 0, { nc: null, res, mini: m }); },
@@ -385,9 +462,12 @@ const Engine = (() => {
         const c = tally(st), l = here(st).map((id) => ({ id, raw: c[id] || 0 })).sort((x, y) => y.raw - x.raw), top = l.length ? l[0].raw : 0, m = {};
         for (const id of here(st)) { const v = val(st, id); if (top > 1 && v != null && c[v] === top) m[id] = KRAMPUS.win[1]; }        // accuser comme la majorité
         this.end(l, m);
+      } else if (st.ph === "kplay" && a.id === "pfc") {
+        const m = {}, l = here(st).map((id) => { const v = val(st, id), raw = v ? [0, 1, 2].filter((i) => (+v[i] - +st.d.plan[i] + 3) % 3 === 1).length : null; if (raw) m[id] = raw; return { id, raw, mv: v || null }; }).sort((x, y) => (y.raw || 0) - (x.raw || 0));
+        this.end(l, m);
       } else if (st.ph === "kplay") {
         const l = here(st).map((id) => { const v = val(st, id); return { id, v: v == null ? 1e9 : a.id === "compte" ? Math.abs(v - st.d.n) : v, raw: v == null ? null : v, t: (inputs(st.key)[id] || {}).t || 0 }; }).sort((x, y) => x.v - y.v || x.t - y.t);
-        const m = {}; l.slice(0, 3).forEach((x, i) => { if (x.v < 1e9 && !(a.id === "reflexe" && x.v >= 9999)) m[x.id] = KRAMPUS.win[i]; });
+        const m = {}; l.slice(0, 3).forEach((x, i) => { if (x.v < 1e9 && !(["reflexe", "jauge"].includes(a.id) && x.v >= 9999)) m[x.id] = KRAMPUS.win[i]; });
         this.end(l.map((x) => ({ id: x.id, raw: x.raw })), m);
       } else put({ ph: "lobby", d: { x: 1 } });
     },

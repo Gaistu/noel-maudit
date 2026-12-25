@@ -51,6 +51,18 @@ const GAMES = [
   { id: "coffre", icon: "i14", name: "Le Coffre du Krampus", time: "3 min", rounds: 5,
     rules: ["Le coffre s'ouvre à 1 point, et le chiffre monte, jusqu'à 10.", "Appuie sur « Je prends » quand tu veux : tu gagnes le chiffre affiché.", "Le Krampus peut refermer le coffre à tout moment. Trop tard, tu ne gagnes rien."],
     score: "De 1 à 10 points par coffre. Tu ne perds jamais les points que tu as déjà." },
+  { id: "onde", icon: "i16", name: "Même longueur d'onde", time: "5 min", rounds: 6, secs: 40,
+    rules: ["La TV donne un thème, par exemple « un légume ».", "Écris la réponse que les autres vont écrire aussi, sans rien vous dire.", "Le maître du jeu vérifie les réponses, puis elles s'affichent à la TV."],
+    score: "1 point par autre joueur qui a écrit la même chose que toi, 4 au maximum." },
+  { id: "seul", icon: "i17", name: "Le Seul au monde", time: "5 min", rounds: 6, secs: 40,
+    rules: ["La TV donne un thème, par exemple « un fromage ».", "Écris une bonne réponse, mais que personne d'autre n'aura.", "Si vous êtes deux à l'avoir écrite, elle ne vaut plus rien."],
+    score: "Réponse unique : 2 points. Si tu es le seul à réussir : 3 points. C'est le maître du jeu qui valide." },
+  { id: "enchere", icon: "i18", name: "Les Enchères maudites", time: "6 min", rounds: 5, bid: 25, more: 10, secs: 30,
+    rules: ["La TV donne un thème, par exemple « des fromages ».", "Combien peux-tu en citer en 30 secondes ? Monte les enchères sur ton téléphone.", "Le plus gourmand doit le prouver à voix haute. Le maître du jeu compte."],
+    score: "Pari tenu : 4 points. Pari raté : 1 point pour tous les autres." },
+  { id: "memoire", icon: "i19", name: "Mémoire maudite", time: "5 min", rounds: 3, look: 10, secs: 18,
+    rules: ["Une scène pleine d'objets apparaît à la TV pendant 10 secondes.", "Elle disparaît. Interdit de prendre une photo !", "Trois questions tombent sur ce que tu as vu."],
+    score: "Bonne réponse : 2 points." },
   { id: "mise", icon: "i15", name: "La Dernière Mise", time: "2 min", rounds: 1, bet: 45, secs: 30,
     rules: ["À garder pour la toute fin. La TV annonce seulement le thème de la question.", "Mise en secret une partie de tes points, ou tout.", "La question tombe. Bonne réponse, tu gagnes ta mise. Mauvaise réponse, tu la perds."],
     score: "Moins de 5 points ? Tu peux quand même en miser 5, et ton score ne passera pas sous zéro." },
@@ -84,7 +96,15 @@ const ATTACKS = [
   { id: "compte", name: "La Hotte", rule: "Compte les cadeaux volés qui passent à la TV. Ils disparaissent au bout de 5 secondes.", secs: 22 },
   { id: "chrono", name: "Les Dix Secondes", rule: "Appuie sur Départ, compte dans ta tête, puis arrête-toi à exactement 10 secondes.", secs: 24 },
   { id: "dinde", name: "La Dinde en fuite", rule: "Une dinde s'échappe sur ton téléphone. Attrape-la 10 fois, le plus vite possible.", secs: 25 },
+  { id: "piege", name: "Le Mot piégé", rule: "Un nom de couleur s'affiche, écrit dans une autre couleur. Touche la couleur de l'encre, pas le mot. Chaque erreur coûte 2 secondes.", secs: 30 },
+  { id: "suite", name: "Dans l'ordre", rule: "Touche les nombres de 1 à 12, dans l'ordre, le plus vite possible. Chaque erreur coûte 1 seconde.", secs: 40 },
+  { id: "pfc", name: "Pierre, feuille, ciseaux", rule: "Seul contre le Krampus. Choisis tes trois coups. Chaque coup gagné rapporte 1 point.", secs: 25 },
+  { id: "jauge", name: "La Jauge", rule: "Lance la jauge, puis arrête-la le plus près possible du haut. Si elle déborde, tu es perdu.", secs: 20 },
 ];
+
+/* Le Mot piégé : nom et couleur d'encre */
+const INKS = [["ROUGE", "#ff3b4f"], ["BLEU", "#4a9bff"], ["VERT", "#4fe06a"], ["JAUNE", "#ffd23f"]];
+const PFC = ["✊", "✋", "✌️"], PFCN = ["Pierre", "Feuille", "Ciseaux"];
 
 /* Les Ordres idiots : les plus rapides gagnent, c'est le maître du jeu qui juge */
 const ORDERS = ["Fais des bois de renne avec tes mains", "Touche quelque chose de rouge", "Imite une dinde, avec le bruit", "Tire la langue comme le Krampus", "Tiens-toi debout sur un pied", "Fais un cœur avec ton voisin",
@@ -92,6 +112,44 @@ const ORDERS = ["Fais des bois de renne avec tes mains", "Touche quelque chose d
   "Fais le fantôme, avec le bruit", "Tope dans la main de deux personnes"];
 
 const CONTENT = {
+  // Même longueur d'onde
+  onde: [
+    "un truc qu'on trouve dans une cuisine", "un légume", "un animal de la ferme", "un personnage de conte de fées", "un parfum de glace",
+    "un sport", "un métier dangereux", "une couleur de voiture", "un pays où il fait chaud", "un truc qu'on prend à la plage",
+    "un plat du réveillon", "un super-héros", "un truc qui fait peur la nuit", "un cadeau nul", "un fruit",
+    "un instrument de musique", "une ville de France", "un animal qui fait peur", "un truc qu'on perd tout le temps", "une excuse pour arriver en retard",
+    "un film de Noël", "un truc qui pique", "un fromage", "un jeu de société", "un truc qu'on fait en cachette",
+    "une boisson chaude", "un monstre célèbre", "un truc rouge", "un prénom de grand-mère", "un truc qu'on met dans un sapin",
+  ],
+
+  // Le Seul au monde
+  seul: [
+    "un fromage", "un pays d'Europe", "un animal qui a des plumes", "une marque de voiture", "un métier en uniforme",
+    "un gâteau ou un dessert", "un film d'horreur", "une partie du corps", "un truc froid", "un légume vert",
+    "une capitale", "un personnage de dessin animé", "un vêtement", "un truc qui fait du bruit", "un chanteur ou une chanteuse",
+    "un animal marin", "un truc qu'on trouve dans une salle de bains", "un sport sans ballon", "un prénom qui commence par M", "une fleur ou un arbre",
+    "un truc qui coûte cher", "un instrument de musique", "un méchant de film", "un outil", "un truc qu'on trouve dans une cave",
+    "une épice ou une herbe", "un moyen de transport", "un truc qui brille", "une ville hors de France", "un truc qu'on offre à Noël",
+  ],
+
+  // Les Enchères maudites (« Combien de … »)
+  enchere: [
+    "fromages", "pays d'Europe", "films de Noël", "légumes", "marques de voiture",
+    "prénoms qui commencent par M", "capitales", "desserts", "animaux de la ferme", "sports olympiques",
+    "super-héros", "films d'animation", "choses rouges", "fruits", "villes de France",
+    "instruments de musique", "poissons ou fruits de mer", "parties du corps", "chanteurs ou chanteuses français", "épices ou herbes",
+    "marques de vêtements", "monstres", "jeux de société", "chaînes de télé", "fleurs",
+    "objets de salle de bains", "films d'horreur", "boissons", "races de chiens", "séries télé",
+  ],
+
+  // Mémoire maudite : dessin, nom, pluriel, genre
+  scene: [
+    ["🎁", "cadeau", "cadeaux", "m"], ["🔔", "cloche", "cloches", "f"], ["🎄", "sapin", "sapins", "m"], ["🧦", "chaussette", "chaussettes", "f"], ["🍪", "biscuit", "biscuits", "m"],
+    ["⛄", "bonhomme de neige", "bonshommes de neige", "m"], ["🎅", "Père Noël", "Pères Noël", "m"], ["💀", "crâne", "crânes", "m"], ["🦇", "chauve-souris", "chauves-souris", "f"], ["👻", "fantôme", "fantômes", "m"],
+    ["🎃", "citrouille", "citrouilles", "f"], ["🔪", "couteau", "couteaux", "m"], ["🍷", "verre de vin", "verres de vin", "m"], ["🧸", "ours en peluche", "ours en peluche", "m"], ["🕯️", "bougie", "bougies", "f"],
+    ["🍗", "cuisse de dinde", "cuisses de dinde", "f"],
+  ],
+
   // Tu préfères ? : deux choix
   pref: [
     ["Avoir des guirlandes à la place des cheveux", "Avoir une boule de Noël à la place du nez"],

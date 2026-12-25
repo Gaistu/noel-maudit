@@ -40,6 +40,8 @@ const inputs = (key) => (DATA().in || {})[key] || {};
 
 /* Coffre du Krampus : points affichés après e ms · La Dernière Mise : de quoi miser */
 const chest = (e) => Math.min(10, 1 + Math.floor(Math.max(0, e) / 2200));
+/* Mémoire maudite : dessine la scène */
+const sceneHtml = (sc, c) => `<div class="gifts scene ${c || ""}">${String(sc).split(",").map((x) => x.split(":").map(Number)).map(([k, o, x, y, r]) => `<span style="left:${(k % 7) * 14 + 1 + x / 10}%;top:${Math.floor(k / 7) * 24.5 + 1 + y / 8}%;--r:${r}deg">${CONTENT.scene[o][0]}</span>`).join("")}</div>`;
 const bank = (id) => Math.max(5, totals()[id] || 0);
 /* points : pts/{clé}/{joueur} = nombre */
 function totals(prefix) {
