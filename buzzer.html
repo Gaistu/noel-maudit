@@ -149,6 +149,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
     boing: ["🤡", "Boing", (k) => { k.o("triangle", [110, 480, 300], 0, 0.9, 0.55, null, [13, 60]); }],
     grelots: ["🎅", "Grelots", (k) => { for (let i = 0; i < 8; i++) { k.n(i * 0.14, 0.11, 0.3, ["highpass", 6500]); k.o("sine", [3100 + (i % 2) * 620], i * 0.14, 0.13, 0.16); } }],
     fantome: ["👻", "Fantôme", (k) => { k.o("sine", [320, 720, 560, 260], 0, 1.7, 0.5, null, [6, 22]); k.o("triangle", [322, 726, 566, 262], 0, 1.7, 0.16, null, [5, 26]); }],
+    licorne: ["🦄", "Licorne", (k) => { [1047, 1319, 1568, 2093, 2637, 3136, 4186].forEach((f, i) => { k.o("sine", [f], i * 0.07, 0.5, 0.2); k.o("triangle", [f * 1.005], i * 0.07, 0.35, 0.08); }); k.o("sawtooth", [620, 1250, 1050, 480], 0.5, 1.0, 0.5, ["bandpass", 1500, 1.5], [15, 110]); for (let i = 0; i < 6; i++) k.o("sine", [2600 + ((i * 7) % 5) * 420], 1.15 + i * 0.09, 0.22, 0.1); }],
     boum: ["💥", "Explosion", (k) => { k.n(0, 1.3, 0.75, ["lowpass", 2600], 70); k.o("sine", [130, 34], 0, 0.9, 0.7); }],
   };
   const skey = (k) => { const p = players()[k] || {}; return SND[p.s] ? p.s : "buzzer"; };
@@ -177,6 +178,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
     flammes: ["🔥", "Flammes", () => add(80, () => ({ e: "🔥", x: R(0, W()), y: H() * R(0.98, 1.1), vx: R(-20, 20), vy: -R(0.12, 0.55) * H(), s: R(0.09, 0.2) * U(), l: R(0.8, 1.7), d: R(0, 1.3) }))],
     nuage: ["💨", "Nuage toxique", () => add(40, () => { const a = R(0, 7), z = R(0.1, 0.6) * U(); return { e: Math.random() < 0.8 ? "💨" : "🤢", x: W() / 2, y: H() / 2, vx: Math.cos(a) * z, vy: Math.sin(a) * z, s: R(0.08, 0.2) * U(), r: R(-0.5, 0.5), l: R(1.4, 2.4), d: R(0, 0.5) }; })],
     eclair: ["⚡", "Éclair", () => { flash = 0.5; add(4, (i) => ({ z: Array.from({ length: 9 }, (_, k) => [R(-0.05, 0.05) * W(), (k / 8) * R(0.7, 1) * H()]), x: W() * (0.15 + i * 0.23), y: 0, vx: 0, vy: 0, s: U() * 0.012, l: 0.7, d: i * 0.25 })); }],
+    paillettes: ["✨", "Paillettes", () => add(170, (i) => ({ st: 1, c: ["#ffe27a", "#ffb3ec", "#fff", "#b9a4ff", "#8ff0ff"][i % 5], x: R(0, W()), y: R(-0.15, 0.95) * H(), vx: R(-15, 15), vy: R(0.04, 0.16) * H(), s: R(0.012, 0.045) * U(), r: R(-0.3, 0.3), vr: R(-0.6, 0.6), sw: R(4, 16), l: R(1, 2.2), d: R(0, 1.6) }))],
     seisme: ["🌋", "Tremblement", () => { const m = $("main:not([hidden])"); m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); setTimeout(() => m.classList.remove("shake"), 1500); eclat(W() / 2, H(), 60, U() * 1.1, ["#ff7a1a", "#ffd23f", "#d10a2a"], 0); }],
   };
   function play(a) {
@@ -192,6 +194,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
       p.t += dt; p.vy += p.g * dt; if (p.o) { p.vx *= 1 - 1.6 * dt; p.vy *= 1 - 1.6 * dt; } p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
       cx.globalAlpha = Math.max(0, Math.min(1, (p.l - p.t) * 2.5)); cx.save(); cx.translate(p.x + (p.sw ? Math.sin(p.t * 4 + p.s) * p.sw : 0), p.y); cx.rotate(p.r); if (p.flip) cx.scale(-1, 1);
       if (p.e) { cx.font = p.s + "px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillStyle = "#fff"; cx.fillText(p.e, 0, 0); }
+      else if (p.st) { const q = p.s * (0.45 + 0.55 * Math.abs(Math.sin(p.t * 5 + p.s))), w = q * 0.16; cx.fillStyle = p.c; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, z = i % 2 ? w * 1.5 : q; cx.lineTo(Math.cos(a) * z, Math.sin(a) * z); } cx.fill(); }      // étoile à quatre branches qui scintille
       else if (p.z) { cx.strokeStyle = "#e8f4ff"; cx.lineWidth = p.s; cx.shadowColor = "#6ab8ff"; cx.shadowBlur = 24; cx.beginPath(); p.z.forEach((q, i) => (i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]))); cx.stroke(); }
       else { cx.fillStyle = p.c; p.o ? (cx.beginPath(), cx.arc(0, 0, p.s / 1.6, 0, 7), cx.fill()) : cx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s / 1.5); }
       cx.restore();
@@ -240,7 +243,7 @@ li.no{opacity:.45}li.no b{text-decoration:line-through}
   function reset() { const n = round(); vib(30); store.set("round", n + 1); store.set("buzz/" + (n - 1), null); store.set("miss/" + (n - 1), null); }
   const lead = () => (order().find((x) => !x.no) || {}).k;
   let mS = SND[mem.get("s")] ? mem.get("s") : "", mA = ANI[mem.get("a")] ? mem.get("a") : "";
-  if (!mS) mS = Object.keys(SND)[Math.floor(Math.random() * 12)]; if (!mA) mA = Object.keys(ANI)[Math.floor(Math.random() * 12)];
+  if (!mS) mS = Object.keys(SND)[Math.floor(Math.random() * Object.keys(SND).length)]; if (!mA) mA = Object.keys(ANI)[Math.floor(Math.random() * Object.keys(ANI).length)];
   function picks() { for (const [el, L, on] of [["#snd", SND, mS], ["#ani", ANI, mA]]) put($(el), Object.keys(L).map((k) => `<button data-v="${k}" class="${k === on ? "on" : ""}" aria-pressed="${k === on}"><i>${L[k][0]}</i>${L[k][1]}</button>`).join("")); }
   $("#snd").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mS = b.dataset.v; mem.set("s", mS); picks(); wake(); sound(mS); };
   $("#ani").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mA = b.dataset.v; mem.set("a", mA); picks(); play(mA); };
